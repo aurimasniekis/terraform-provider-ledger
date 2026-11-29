@@ -252,13 +252,13 @@ var reports = []report{
 
 func paymentMatchNode() node {
 	return obj("A payment match.",
-		f("id", rstr("The match identifier.")), f("occurrence_id", rstr("The occurrence it pays.")), f("transaction_id", rstr("The bank transaction.")),
+		f("id", rstr("The match identifier.")), f("occurrence_id", rstr("The occurrence it pays.")), f("transaction_id", rstr("The bank transaction, or null when it was purged.")),
 		f("amount", money("The amount of the transaction assigned to the occurrence.")),
 		f("origin", rstr("auto_rule, model_suggestion or user.")), f("state", rstr("suggested, confirmed, rejected or reversed.")),
 		f("counts_as_evidence", rbool("Whether the match counts as payment evidence.")), f("needs_review", rbool("Whether a person should review it.")),
 		f("bank_text_redacted", rbool("Whether the bank's description text was redacted.")),
 		f("created_by", matchActor("Who created it.")), f("decided_by", matchActor("Who decided it, or null.")), f("decided_at", rstr("When, or null.")), f("reason", rstr("The reason given, or null.")),
-		f("transaction", obj("The bank transaction (a bank-sourced fact).",
+		f("transaction", obj("The bank transaction (a bank-sourced fact), or null when it was purged.",
 			f("source", rstr("Always bank.")), f("id", rstr("The transaction identifier.")), f("account_id", rstr("The account.")), f("provider", rstr("The banking provider.")),
 			f("booking_status", rstr("booked, pending, cancelled or other.")), f("amount", money("The amount; may be negative.")), f("date", rstr("The transaction date.")),
 			f("booking_date", rstr("Or null.")), f("value_date", rstr("Or null.")), f("description", rstr("The bank's text, or null when redacted.")),

@@ -40,8 +40,8 @@ data "ledger_payment_match" "one" {
 - `origin` (String) auto_rule, model_suggestion or user.
 - `reason` (String) The reason given, or null.
 - `state` (String) suggested, confirmed, rejected or reversed.
-- `transaction` (Attributes) The bank transaction (a bank-sourced fact). (see [below for nested schema](#nestedatt--transaction))
-- `transaction_id` (String) The bank transaction.
+- `transaction` (Attributes) The bank transaction (a bank-sourced fact), or null when it was purged. (see [below for nested schema](#nestedatt--transaction))
+- `transaction_id` (String) The bank transaction, or null when it was purged.
 - `updated_at` (String) When it last changed.
 - `version` (Number) The version.
 

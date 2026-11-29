@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
@@ -38,6 +39,27 @@ func TestReportSchemasAreValid(t *testing.T) {
 		if !seen[want] {
 			t.Errorf("%s is missing", want)
 		}
+	}
+}
+
+// A payment match whose bank transaction was purged (go-ledger ADR-0082) has null transaction_id and transaction;
+// the node must read them as nulls, not fail, and keep the rest of the match.
+func TestPurgedPaymentMatchDecodesNullTransaction(t *testing.T) {
+	v, d := paymentMatchNode().value(map[string]any{
+		"id": "01JD3Y4C8V9M2Q7W5R6T0XZ002", "transaction_id": nil, "transaction": nil, "purged_evidence": map[string]any{"counted": true},
+	})
+	if d.HasError() {
+		t.Fatalf("a purged match was rejected: %v", d)
+	}
+	o, ok := v.(types.Object)
+	if !ok {
+		t.Fatalf("a match is %T, not an object", v)
+	}
+	if !o.Attributes()["transaction_id"].IsNull() || !o.Attributes()["transaction"].IsNull() {
+		t.Fatalf("a purged transaction must read as null: %v", o)
+	}
+	if o.Attributes()["id"].IsNull() {
+		t.Fatal("the match identifier was lost")
 	}
 }
 
