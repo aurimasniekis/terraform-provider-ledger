@@ -34,7 +34,7 @@ resource "ledger_decision_task" "categorisation" {
   enabled           = true
   decision_provider = "openai"
   model             = "acceptance-model"
-  fields            = ["description", "amount"]
+  fields            = ["description", "amount", "candidate_names"]
   monthly_requests  = 500
 }
 
@@ -43,7 +43,7 @@ resource "ledger_decision_consent" "openai_categorisation" {
   decision_provider = "openai"
   purpose           = "categorisation"
   terms             = "acceptance-terms-v1"
-  fields            = ["description", "amount"]
+  fields            = ["description", "amount", "candidate_names"]
 }
 `
 	resource.Test(t, resource.TestCase{
@@ -71,7 +71,7 @@ resource "ledger_decision_task" "categorisation" {
 				resource.TestCheckResourceAttrSet("ledger_decision_task.categorisation", "apply_state"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "state", "active"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "attestations.#", "0"),
-				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "fields.#", "2"),
+				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "fields.#", "3"),
 			)},
 			// A second consent for the same provider and purpose is refused while the first is active.
 			{Config: base + `

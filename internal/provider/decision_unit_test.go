@@ -409,7 +409,7 @@ func TestDecisionTaskLifecycleAndValidation(t *testing.T) {
 		ProtoV6ProviderFactories: factories,
 		Steps: []tfresource.TestStep{
 			// An enabled task without a model is refused by Ledger and the explanation reaches the person.
-			{Config: task("  enabled = true\n  decision_provider = \"openai\"\n"), ExpectError: regexp.MustCompile(`(?s)validation_failed.*provider and a model`)},
+			{Config: task("  enabled = true\n  decision_provider = \"openai\"\n"), ExpectError: regexp.MustCompile(`(?s)validation_failed.*provider\s+and\s+a\s+model`)},
 			{Config: task("  enabled = true\n  decision_provider = \"openai\"\n  model = \"m-1\"\n  timeout = \"45s\"\n  fields = [\"description\", \"amount\"]\n"), Check: tfresource.ComposeAggregateTestCheckFunc(
 				decisionNoSecret(decisionSecret),
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "id", "categorisation"),
@@ -452,8 +452,8 @@ func TestDecisionPinnedAndRootToken(t *testing.T) {
 	tfresource.UnitTest(t, tfresource.TestCase{
 		ProtoV6ProviderFactories: factories,
 		Steps: []tfresource.TestStep{
-			{Config: cfg, ExpectError: regexp.MustCompile(`(?s)setting_pinned.*sets that member`)},
-			{PreConfig: func() { f.set(func() { f.pinned = map[string]bool{}; f.root = false }) }, Config: cfg, ExpectError: regexp.MustCompile(`(?s)root_token_required.*root token of the root account`)},
+			{Config: cfg, ExpectError: regexp.MustCompile(`(?s)setting_pinned.*sets\s+that\s+member`)},
+			{PreConfig: func() { f.set(func() { f.pinned = map[string]bool{}; f.root = false }) }, Config: cfg, ExpectError: regexp.MustCompile(`(?s)root_token_required.*root\s+token\s+of\s+the\s+root\s+account`)},
 		},
 	})
 }
@@ -515,7 +515,7 @@ func TestDecisionConsentExistsRevokedAndRootToken(t *testing.T) {
 		Steps: []tfresource.TestStep{
 			{Config: consentCfg("openrouter", "alerts", `["description"]`, ""), ExpectError: regexp.MustCompile(`(?s)consent_exists.*Import\s+it`)},
 			{PreConfig: func() { f.set(func() { f.consents = nil; f.root = false }) }, Config: consentCfg("openrouter", "alerts", `["description"]`, ""),
-				ExpectError: regexp.MustCompile(`(?s)root_token_required.*root token of the root account`)},
+				ExpectError: regexp.MustCompile(`(?s)root_token_required.*root\s+token\s+of\s+the\s+root\s+account`)},
 			{PreConfig: func() { f.set(func() { f.root = true }) }, Config: consentCfg("openrouter", "alerts", `["description"]`, "")},
 			// Revoked outside Terraform: it stays revoked (no silent re-grant) until it is replaced on purpose.
 			{PreConfig: func() { f.set(func() { f.consents[0]["state"] = "revoked" }) }, Config: consentCfg("openrouter", "alerts", `["description"]`, ""), Check: func(*terraform.State) error {
