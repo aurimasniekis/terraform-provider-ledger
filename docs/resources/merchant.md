@@ -39,7 +39,7 @@ resource "ledger_merchant" "closed_shop" {
 
 ### Optional
 
-- `archived` (Boolean) Whether the merchant is archived. An archived merchant keeps its aliases and every assignment, and takes nothing new by identifier. Archive instead of destroying when anything refers to it. Labels removed from a merchant (including by destroying a `ledger_label_assignment`) do not block destroying it (Ledger with the label-removal fix; earlier builds refuse with `merchant_in_use` until the label is deleted); active label or category assignments, an explicit no-category choice (destroy `ledger_category_assignment` to clear it), decisions and merged merchants still do. Defaults to `false`.
+- `archived` (Boolean) Whether the merchant is archived. An archived merchant keeps its aliases and every assignment, and takes nothing new by identifier. Archive instead of destroying when anything refers to it. Labels removed from a merchant (including by destroying a `ledger_label_assignment`) do not block destroying it (Ledger v0.1.0 and later; earlier development builds refuse with `merchant_in_use` until the label is deleted); active label or category assignments, an explicit no-category choice (destroy `ledger_category_assignment` to clear it), decisions and merged merchants still do. Defaults to `false`.
 
 ### Read-Only
 

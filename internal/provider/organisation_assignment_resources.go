@@ -199,7 +199,7 @@ func (r *labelAssignmentResource) Metadata(_ context.Context, req resource.Metad
 func (r *labelAssignmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "One label put on one object by the person. Labels are many-valued: an object can carry several, each its own resource. " +
-			"**Destroying** it takes the label off and Ledger records that the person removed it, so rules and models do not add it back; put it back by applying the resource again. On a merchant, that removal record does not block destroying the merchant (Ledger with the label-removal fix; archive the merchant instead when decisions or other assignments refer to it).\n\n" +
+			"**Destroying** it takes the label off and Ledger records that the person removed it, so rules and models do not add it back; put it back by applying the resource again. On a merchant, that removal record does not block destroying the merchant (Ledger v0.1.0 and later; archive the merchant instead when decisions or other assignments refer to it).\n\n" +
 			"Import with `<object_type>/<object_id>/<label_id>`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Computed: true, MarkdownDescription: "`<object_type>/<object_id>/<label_id>`.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
