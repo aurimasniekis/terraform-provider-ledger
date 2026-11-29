@@ -91,6 +91,9 @@ func (f *fakeSettings) represent(g string) map[string]any {
 		}
 	}
 	for _, n := range fakeSecretNames[g] {
+		if f.pinned[g+"/"+n] != "" {
+			pinned = append(pinned, n)
+		}
 		_, has := f.secrets[g+"/"+n]
 		out[n+"_set"] = has
 		out[n+"_set_at"] = nil
@@ -450,6 +453,60 @@ func TestSettingsPinnedMemberFailsLoudly(t *testing.T) {
 				tfresource.TestCheckResourceAttr("ledger_settings_logging.l", "pinned.0", "level"),
 				tfresource.TestCheckResourceAttr("ledger_settings_logging.l", "sources.level", "environment"),
 			)},
+		},
+	})
+}
+
+func TestSettingsManagedThenPinnedThenRemovedSendsNoPatch(t *testing.T) {
+	f, factories := newFakeSettingsProvider(t)
+	var before int
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: "resource \"ledger_settings_logging\" \"l\" {\n  level = \"debug\"\n}\n"},
+			// A configuration layer pins the member; it is then removed from the resource: no PATCH (it would be
+			// refused with setting_pinned, null included), a warning, and the resource drops it from management.
+			{PreConfig: func() { f.pinned["logging/level"] = "environment"; before = len(f.patches) },
+				Config: "resource \"ledger_settings_logging\" \"l\" {}\n", Check: func(*terraform.State) error {
+					if len(f.patches) != before {
+						return fmt.Errorf("unexpected PATCH: %v", f.patches[before:])
+					}
+					return nil
+				}},
+		},
+	})
+}
+
+func TestSettingsCreateSkipsPinnedMemberAlreadyAtPlan(t *testing.T) {
+	f, factories := newFakeSettingsProvider(t)
+	f.pinned["logging/level"] = "environment" // the effective value is the default, info
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: "resource \"ledger_settings_logging\" \"l\" {\n  level = \"info\"\n}\n", Check: func(*terraform.State) error {
+				if len(f.patches) != 0 {
+					return fmt.Errorf("unexpected PATCH: %v", f.patches)
+				}
+				return nil
+			}},
+		},
+	})
+}
+
+func TestSettingsPinnedSecretRemovedFromConfigSendsNoPatch(t *testing.T) {
+	f, factories := newFakeSettingsProvider(t)
+	var before int
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: "resource \"ledger_settings_pulse\" \"p\" {\n  creds_wo         = \"c\"\n  creds_wo_version = 1\n}\n"},
+			{PreConfig: func() { f.pinned["pulse/creds"] = "file"; before = len(f.patches) },
+				Config: "resource \"ledger_settings_pulse\" \"p\" {}\n", Check: func(*terraform.State) error {
+					if len(f.patches) != before {
+						return fmt.Errorf("unexpected PATCH: %v", f.patches[before:])
+					}
+					return nil
+				}},
 		},
 	})
 }

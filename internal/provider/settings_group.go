@@ -129,7 +129,7 @@ func (r *settingsGroupResource) Schema(_ context.Context, _ resource.SchemaReque
 				"When `" + s.name + "_wo_version` is set and this value is not, the stored secret is **cleared**."}
 		attrs[s.name+"_wo_version"] = schema.Int64Attribute{Optional: true,
 			MarkdownDescription: "A number you raise to send `" + s.name + "_wo` again (or to clear the secret, by omitting the value). Terraform stores it (it is not secret). " +
-				"Without it the secret is sent when the resource is created and never again."}
+				"Without it the secret is sent when the resource is created and never again. Removing both `" + s.name + "_wo` and this attribute **clears** the stored secret (unless a configuration layer of Ledger pins it: then it is only dropped from management)."}
 		attrs[s.name+"_set"] = schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether `" + s.name + "` has a value, from any source. The value itself is never shown."}
 		attrs[s.name+"_set_at"] = schema.StringAttribute{Computed: true, MarkdownDescription: "When the value stored through the API was written; null for a configured value or none."}
 		attrs[s.name+"_source"] = schema.StringAttribute{Computed: true, MarkdownDescription: "Where the value comes from: `api`, `environment`, `dotenv` or `file`; null when none is set. A configured value (not `api`) pins the secret and Ledger refuses to write it."}
@@ -422,7 +422,16 @@ func (r *settingsGroupResource) refreshed(g client.SettingsGroup, want memberVal
 
 // secretPatch adds the secrets to patch. A secret is sent when its version is new (or on create when it has a value),
 // and cleared when its version is set and the value is not. The value is read from the configuration only.
-func (r *settingsGroupResource) secretPatch(ctx context.Context, cfg tfsdk.Config, plan, state settingsGetter, patch map[string]any, diags *diag.Diagnostics) {
+func (r *settingsGroupResource) secretPatch(ctx context.Context, cfg tfsdk.Config, plan, state settingsGetter, patch map[string]any, pinned func() map[string]bool, diags *diag.Diagnostics) {
+	// clear removes a stored secret, unless a configuration layer pins it: Ledger refuses any write of a pinned
+	// member, null included, so it is only dropped from management.
+	clear := func(name string) {
+		if pinned != nil && pinned()[name] {
+			diags.AddAttributeWarning(path.Root(name+"_wo_version"), "The secret is set by Ledger's configuration", "The secret "+name+" is pinned by a configuration layer of Ledger, so it cannot be cleared through the API; it is no longer managed here.")
+			return
+		}
+		patch[name] = nil
+	}
 	for _, s := range r.spec.secrets {
 		var wo types.String
 		diags.Append(cfg.GetAttribute(ctx, path.Root(s.name+"_wo"), &wo)...)
@@ -443,11 +452,11 @@ func (r *settingsGroupResource) secretPatch(ctx context.Context, cfg tfsdk.Confi
 		case state == nil && hasValue:
 			patch[s.name] = wo.ValueString()
 		case state == nil && presentValue(pv):
-			patch[s.name] = nil
+			clear(s.name)
 		case state != nil && !pv.Equal(sv) && hasValue:
 			patch[s.name] = wo.ValueString()
 		case state != nil && !pv.Equal(sv):
-			patch[s.name] = nil
+			clear(s.name)
 		}
 	}
 }
@@ -493,20 +502,27 @@ func (r *settingsGroupResource) errDetail(err error) string {
 
 func (r *settingsGroupResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	managed := r.managedFrom(ctx, req.Plan, &resp.Diagnostics)
-	patch := map[string]any{}
-	r.secretPatch(ctx, req.Config, req.Plan, nil, patch, &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	for _, m := range r.spec.members {
-		if v, ok := managed[m.attr]; ok {
-			patch[m.key] = toAPI(v)
-		}
-	}
 	g, err := r.client.GetSettingsGroup(ctx, r.spec.group)
 	if err != nil {
 		resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(err))
 		return
+	}
+	patch := map[string]any{}
+	r.secretPatch(ctx, req.Config, req.Plan, nil, patch, func() map[string]bool { return pinnedSet(g) }, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	cur := r.refreshed(g, managed, &resp.Diagnostics)
+	for _, m := range r.spec.members {
+		if v, ok := managed[m.attr]; ok {
+			// A pinned member that already has the planned value needs no write (Ledger refuses it).
+			if pinnedSet(g)[m.key] {
+				if c, has := cur[m.attr]; has && equalValues(m, v, c) {
+					continue
+				}
+			}
+			patch[m.key] = toAPI(v)
+		}
 	}
 	if len(patch) > 0 {
 		if _, ok := patch["timezone"]; ok && r.reclassifyWanted(ctx, req.Plan) {
@@ -546,7 +562,19 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 	var version types.Int64
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("version"), &version)...)
 	patch := map[string]any{}
-	r.secretPatch(ctx, req.Config, req.Plan, req.State, patch, &resp.Diagnostics)
+	var curGroup *client.SettingsGroup
+	pinned := func() map[string]bool {
+		if curGroup == nil {
+			cg, gerr := r.client.GetSettingsGroup(ctx, r.spec.group)
+			if gerr != nil {
+				resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(gerr))
+				return map[string]bool{}
+			}
+			curGroup = &cg
+		}
+		return pinnedSet(*curGroup)
+	}
+	r.secretPatch(ctx, req.Config, req.Plan, req.State, patch, pinned, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -557,8 +585,17 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 		case hasPlan && (!hasPrev || !equalValues(m, p, s)):
 			patch[m.key] = toAPI(p)
 		case !hasPlan && hasPrev:
-			patch[m.key] = nil // no longer written here: remove the stored value
+			// No longer written here: remove the stored value, unless a configuration layer pins it (Ledger refuses
+			// any write of a pinned member, null included): then it is only dropped from management.
+			if pinned()[m.key] {
+				resp.Diagnostics.AddAttributeWarning(path.Root(m.attr), "The setting is set by Ledger's configuration", "The member "+m.attr+" is pinned by a configuration layer of Ledger, so its stored value cannot be removed through the API; it is no longer managed here.")
+			} else {
+				patch[m.key] = nil
+			}
 		}
+	}
+	if resp.Diagnostics.HasError() {
+		return
 	}
 	var g client.SettingsGroup
 	var err error
@@ -584,6 +621,15 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 	}
 	resp.State.Raw = req.Plan.Raw.Copy()
 	r.applyGroup(ctx, &resp.State, g, r.refreshed(g, plan, &resp.Diagnostics), &resp.Diagnostics)
+}
+
+// pinnedSet is the set of keys that a configuration layer pins.
+func pinnedSet(g client.SettingsGroup) map[string]bool {
+	out := make(map[string]bool, len(g.Pinned))
+	for _, k := range g.Pinned {
+		out[k] = true
+	}
+	return out
 }
 
 // unchanged reports whether every managed member of prev still has the value in cur.
