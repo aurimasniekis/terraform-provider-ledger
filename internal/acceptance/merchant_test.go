@@ -290,3 +290,52 @@ resource "ledger_merchant" "old" {
 		},
 	})
 }
+
+// TestMerchantDestroyWithRemovalRecord destroys a merchant while the label removal record left by destroying its label
+// assignment still exists. The label stays in the configuration, so the destroy cannot delete it first: the merchant is
+// deleted with the record present, which an older Ledger refused as "still in use".
+func TestMerchantDestroyWithRemovalRecord(t *testing.T) {
+	c := merchantFixture(t)
+	ctx := context.Background()
+	label := `
+resource "ledger_label" "reviewed" {
+  name = "Reviewed"
+}
+`
+	withMerchant := label + `
+resource "ledger_merchant" "shop" {
+  display_name = "Lidl"
+}
+
+resource "ledger_merchant_alias" "branch" {
+  merchant_id = ledger_merchant.shop.id
+  name        = "LIDL VILNIUS"
+}
+
+resource "ledger_label_assignment" "shop" {
+  object_type = "merchant"
+  object_id   = ledger_merchant.shop.id
+  label_id    = ledger_label.reviewed.id
+}
+`
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{Config: withMerchant, Check: resource.TestCheckResourceAttrSet("ledger_label_assignment.shop", "id")},
+			// Only the label remains: the assignment, alias and merchant are destroyed in one apply.
+			{
+				Config: label,
+				Check: func(*terraform.State) error {
+					ms, err := c.ListMerchants(ctx, true)
+					if err != nil {
+						return err
+					}
+					if len(ms) != 0 {
+						return fmt.Errorf("%d merchants left after removing them from the configuration", len(ms))
+					}
+					return nil
+				},
+			},
+		},
+	})
+}
