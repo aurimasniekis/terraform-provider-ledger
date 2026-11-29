@@ -17,7 +17,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	tfresource "github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
 )
@@ -471,6 +474,36 @@ func TestDecisionTaskLifecycleAndValidation(t *testing.T) {
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields_by_route.0.route", "openai:m-2"),
 			)},
 			{ResourceName: "ledger_decision_task.c", ImportState: true, ImportStateId: "categorisation", ImportStateVerify: true},
+		},
+	})
+}
+
+// effective_fields stays known while no input of it changes, so a consent fed from it is not replaced when only another
+// member of the task changes; changing the fields leaves them unknown (the consent then follows them).
+func TestDecisionTaskEffectiveFieldsKeepTheirValueUntilAnInputChanges(t *testing.T) {
+	_, factories := newFakeDecisionsProvider(t)
+	cfg := func(monthly, fields string) string {
+		return "resource \"ledger_decision_provider\" \"p\" {\n  name = \"openai\"\n  api_key_wo = \"" + decisionSecret + "\"\n  api_key_wo_version = 1\n}\n" +
+			"resource \"ledger_decision_task\" \"x\" {\n  name = \"categorisation\"\n  enabled = true\n  decision_provider = ledger_decision_provider.p.name\n  model = \"m-1\"\n  monthly_requests = " + monthly + "\n  fields = " + fields + "\n}\n" +
+			"resource \"ledger_decision_consent\" \"c\" {\n  decision_provider = \"openai\"\n  purpose = \"categorisation\"\n  terms = \"terms-v1\"\n  fields = toset(ledger_decision_task.x.effective_fields)\n}\n"
+	}
+	two := `["description", "amount"]`
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: cfg("100", two)},
+			{Config: cfg("200", two), ConfigPlanChecks: tfresource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction("ledger_decision_task.x", plancheck.ResourceActionUpdate),
+				plancheck.ExpectKnownValue("ledger_decision_task.x", tfjsonpath.New("effective_fields"), knownvalue.ListSizeExact(2)),
+				plancheck.ExpectKnownValue("ledger_decision_task.x", tfjsonpath.New("effective_fields_by_route"), knownvalue.ListSizeExact(1)),
+				plancheck.ExpectResourceAction("ledger_decision_consent.c", plancheck.ResourceActionNoop),
+			}}},
+			{Config: cfg("200", `["description", "amount", "currency"]`), ConfigPlanChecks: tfresource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction("ledger_decision_task.x", plancheck.ResourceActionUpdate),
+				plancheck.ExpectUnknownValue("ledger_decision_task.x", tfjsonpath.New("effective_fields")),
+				plancheck.ExpectUnknownValue("ledger_decision_task.x", tfjsonpath.New("effective_fields_by_route")),
+				plancheck.ExpectResourceAction("ledger_decision_consent.c", plancheck.ResourceActionDestroyBeforeCreate),
+			}}},
 		},
 	})
 }

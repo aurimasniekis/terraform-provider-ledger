@@ -184,6 +184,7 @@ var (
 	_ resource.Resource                = (*settingsGroupResource)(nil)
 	_ resource.ResourceWithConfigure   = (*settingsGroupResource)(nil)
 	_ resource.ResourceWithImportState = (*settingsGroupResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*settingsGroupResource)(nil)
 )
 
 func newSettingsGroupResource(spec settingsSpec) func() resource.Resource {
@@ -704,6 +705,32 @@ func (r *settingsGroupResource) Read(ctx context.Context, req resource.ReadReque
 	}
 	// A managed member shows what Ledger is using: a value changed or pinned elsewhere is a difference to the plan.
 	r.applyGroup(ctx, &resp.State, name, g, r.refreshed(g, managed, &resp.Diagnostics), &resp.Diagnostics)
+}
+
+// effectiveInputs are the members that decide effective_fields and effective_fields_by_route (go-ledger S8f): the
+// task, its provider and model, the explicit fields and the fallback routes.
+var effectiveInputs = []string{"name", "decision_provider", "model", "fields", "fallback"}
+
+// ModifyPlan keeps effective_fields and effective_fields_by_route at their state value while none of their inputs
+// changes. Without it any change of the task (monthly_requests, say) would make them unknown, and a resource fed from
+// them (a consent) would be replaced for nothing. When an input changes, or is itself unknown, they stay unknown.
+func (r *settingsGroupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !r.spec.effective || req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	for _, a := range effectiveInputs {
+		var p, s attr.Value
+		if req.Plan.GetAttribute(ctx, path.Root(a), &p).HasError() || req.State.GetAttribute(ctx, path.Root(a), &s).HasError() || !p.Equal(s) {
+			return
+		}
+	}
+	for _, a := range []string{"effective_fields", "effective_fields_by_route"} {
+		var s attr.Value
+		if req.State.GetAttribute(ctx, path.Root(a), &s).HasError() {
+			return
+		}
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(a), s)...)
+	}
 }
 
 func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

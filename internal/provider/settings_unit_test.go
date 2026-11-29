@@ -40,7 +40,8 @@ type fakeSettings struct {
 	sens     map[string]bool   // "group/key": a sensitive member
 	root     bool
 	captured string
-	race     func() // runs once at the start of the next change request
+	race     func()      // runs once at the start of the next change request
+	getHook  func() bool // when set, called on every read of a group; true answers it with a server error
 	patches  []string
 	resets   []string
 	resetRC  []bool
@@ -144,6 +145,10 @@ func (f *fakeSettings) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
+		if f.getHook != nil && f.getHook() {
+			fail(500, "internal")
+			return
+		}
 		send(200, f.represent(g))
 		return
 	}
@@ -464,14 +469,39 @@ func TestSettingsCreateWithPinnedMemberAtOtherValueStoresNothing(t *testing.T) {
 	tfresource.UnitTest(t, tfresource.TestCase{
 		ProtoV6ProviderFactories: factories,
 		Steps: []tfresource.TestStep{
-			{Config: "resource \"ledger_settings_logging\" \"l\" {\n  level = \"debug\"\n}\n", ExpectError: regexp.MustCompile(`(?s)setting_pinned.*configuration layer`), Check: func(*terraform.State) error {
-				return nil
-			}},
+			{Config: "resource \"ledger_settings_logging\" \"l\" {\n  level = \"debug\"\n}\n", ExpectError: regexp.MustCompile(`(?s)setting_pinned.*configuration layer`)},
 			{PreConfig: func() {
 				if v := f.storedValue("logging", "level"); v != nil {
 					t.Errorf("a pinned member was stored: %v", v)
 				}
 			}, Config: "resource \"ledger_settings_logging\" \"l\" {}\n", Check: tfresource.TestCheckResourceAttr("ledger_settings_logging.l", "sources.level", "environment")},
+		},
+	})
+}
+
+// Removing two managed members reads the group once, for the pinned set: when that read fails there is one error (the
+// second member does not ask again) and nothing is written.
+func TestSettingsUpdateWithTwoMembersRemovedReadsOnceAndWritesNothingWhenTheReadFails(t *testing.T) {
+	f, factories := newFakeSettingsProvider(t)
+	var reads, before int
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: "resource \"ledger_settings_mcp\" \"m\" {\n  burst = 11\n  requests_per_minute = 30\n}\n"},
+			{PreConfig: func() {
+				before = len(f.patches)
+				// The refresh is the first read of the step, the read for the pinned set the second.
+				f.getHook = func() bool { reads++; return reads == 2 }
+			}, Config: "resource \"ledger_settings_mcp\" \"m\" {}\n", ExpectError: regexp.MustCompile(`(?s)Reading the .*failed`)},
+			{PreConfig: func() {
+				f.getHook = nil
+				if reads != 2 || len(f.patches) != before {
+					t.Errorf("reads = %d (want 2), patches = %v", reads, f.patches[before:])
+				}
+				if f.storedValue("mcp", "burst") != float64(11) || f.storedValue("mcp", "requests_per_minute") != float64(30) {
+					t.Errorf("a member was written: %v", f.stored["mcp"])
+				}
+			}, Config: "resource \"ledger_settings_mcp\" \"m\" {}\n"},
 		},
 	})
 }
