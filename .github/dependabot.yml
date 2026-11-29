@@ -3,9 +3,11 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: work
     schedule:
       interval: weekly
   - package-ecosystem: gomod
     directory: /
+    target-branch: work
     schedule:
       interval: weekly
