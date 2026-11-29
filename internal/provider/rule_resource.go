@@ -32,7 +32,7 @@ var (
 
 const ruleGrantNote = "Rule routes need an API token with the administrator-only `rules:read` and `rules:write` grants (an expression can hold bank-text fragments such as a payee name)."
 
-const ruleSensitiveNote = "**Confirming is a sensitive write.** Creating a confirming rule, making a rule confirming, changing the expression, purpose or priority of a confirming rule, enabling one and unarchiving one let the rule act on payments without a person, so Ledger needs **the root token of the root account** (`root_token_required`) or, from a session, a recent sign-in (`reauthentication_required`). Configure the provider with the root token for those changes; every other change (a rule that is not confirming, archiving, deleting, turning `confirming` off) needs only the `rules:write` grant."
+const ruleSensitiveNote = "**Confirming is a sensitive write.** Creating a confirming rule, making a rule confirming, changing the expression, purpose or priority of a confirming rule, enabling one and unarchiving one let the rule act on payments without a person, so Ledger needs **the root token of the root account** (`root_token_required`) or, from a session, a recent sign-in (`reauthentication_required`). Configure the provider with the root token for those changes; every other change needs only the `rules:write` grant: a rule that is not confirming, archiving, deleting, and turning `confirming` off, even in the same apply as an unarchive or a change of expression, purpose or priority (the provider sends `confirming = false` first and alone, so the rest then meets a rule that is not confirming)."
 
 // ruleExpressionLanguage is shared by the resource and the data sources' documentation.
 const ruleExpressionLanguage = "The expression is plain text: a boolean over `tx` (`amount`, `currency`, `date`, `status`, `description`, `counterparty`) and `occ` (`commitment`, `amount`, `currency`, `due_date`, `planned_date`). " +
@@ -133,7 +133,7 @@ func ruleDetail(err error) string {
 		return versionConflictDetail(err)
 	case ae.Code == client.CodeRootTokenRequired:
 		return detail + " Creating or changing a confirming rule lets it confirm payments without a person, so it is a sensitive write: configure the provider with the root token of the root account. " +
-			"Changes that keep or make the rule non-confirming do not need it."
+			"Changes to a rule that is not confirming, archiving, deleting and turning confirming off (the provider sends that first, so the rest of the same apply is not sensitive) do not need it."
 	case ae.Code == client.CodeReauthenticationRequired:
 		return detail + " A sensitive rule write needs a recent sign-in when sent from a session; the provider uses an API token, so use the root token of the root account."
 	case ae.Code == client.CodeDuplicateName:
@@ -242,7 +242,17 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return true
 	}
 	wantArchived, haveArchived := plan.Archived.ValueBool(), st.Archived.ValueBool()
-	// Unarchive first and archive last, so the other members are written to a rule in the state the plan wants.
+	// Turning confirming off goes first and alone: the end state is non-confirming, so nothing is widened, and the
+	// steps after it (unarchive, a change of expression, priority or purpose) then meet a rule that is not confirming
+	// and need no root token.
+	confirmingOff := st.Confirming.ValueBool() && !plan.Confirming.ValueBool()
+	if confirmingOff {
+		m, err := r.client.UpdateRule(ctx, id, version, map[string]any{"confirming": false})
+		if !step(m, err, "Turning confirming off failed") {
+			return
+		}
+	}
+	// Then unarchive, and archive last, so the other members are written to a rule in the state the plan wants.
 	if haveArchived && !wantArchived {
 		m, err := r.client.UnarchiveRule(ctx, id, version)
 		if !step(m, err, "Unarchiving the rule failed") {
@@ -259,7 +269,7 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	if plan.Purpose.ValueString() != st.Purpose.ValueString() {
 		patch["purpose"] = plan.Purpose.ValueString()
 	}
-	if plan.Confirming.ValueBool() != st.Confirming.ValueBool() {
+	if plan.Confirming.ValueBool() && !st.Confirming.ValueBool() { // turning it off was sent first
 		patch["confirming"] = plan.Confirming.ValueBool()
 	}
 	if plan.Priority.ValueInt64() != st.Priority.ValueInt64() {

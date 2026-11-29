@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 // Error codes of the matching rule routes (ADR-0072 of go-ledger). A rule's expression that does not compile is a
@@ -132,6 +133,8 @@ func (c *Client) DeleteRule(ctx context.Context, id string, version int64) error
 // stores nothing. It returns nil when the expression compiles; a compile problem is the API's 400 validation_failed
 // (see IsRuleCompileError). An evaluation problem of the empty sample is not a compile problem and is ignored.
 func (c *Client) CheckRuleExpression(ctx context.Context, expression string) error {
-	body := map[string]any{"expression": expression, "transaction": map[string]string{}, "occurrence": map[string]string{}}
+	// Ledger trims an expression on write and counts the 1000-byte limit and the line numbers after trimming, so the
+	// dry run gets the trimmed text: a heredoc's trailing newline must not fail at plan what passes at apply.
+	body := map[string]any{"expression": strings.TrimSpace(expression), "transaction": map[string]string{}, "occurrence": map[string]string{}}
 	return c.do(ctx, request{Method: http.MethodPost, Path: "/rules/evaluate", Body: body, Out: &struct{}{}})
 }

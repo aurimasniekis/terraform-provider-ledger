@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -83,5 +84,35 @@ func TestRuleRoutes(t *testing.T) {
 	}
 	if _, err := c.GetRule(ctx, "bad"); err == nil {
 		t.Error("an invalid identifier must be refused before a request")
+	}
+}
+
+func TestCheckRuleExpressionSendsTheTrimmedExpression(t *testing.T) {
+	exactly1000 := "tx.description contains '" + strings.Repeat("a", 1000-len("tx.description contains ''")) + "'"
+	if len(exactly1000) != 1000 {
+		t.Fatalf("test setup: %d bytes", len(exactly1000))
+	}
+	for name, tc := range map[string]struct{ in, want string }{
+		"heredoc of 1000 bytes plus a trailing newline": {exactly1000 + "\n", exactly1000},
+		"leading blank lines":                           {"\n\n  tx.currency == 'EUR'\n", "tx.currency == 'EUR'"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got string
+			c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				var b struct {
+					Expression string `json:"expression"`
+				}
+				raw, _ := io.ReadAll(r.Body)
+				_ = json.Unmarshal(raw, &b)
+				got = b.Expression
+				writeJSON(w, 200, map[string]any{"matched": false})
+			})
+			if err := c.CheckRuleExpression(context.Background(), tc.in); err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want || len(got) > 1000 {
+				t.Errorf("sent %q (%d bytes), want %q", got, len(got), tc.want)
+			}
+		})
 	}
 }

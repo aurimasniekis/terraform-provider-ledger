@@ -72,7 +72,7 @@ func (d *ruleDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, r
 		MarkdownDescription: "The Ledger identifier. Set `id` or `name`, not both.",
 		Validators:          []validator.String{idValidator(), stringvalidator.ExactlyOneOf(path.MatchRoot("id"), path.MatchRoot("name"))}}
 	attrs["name"] = schema.StringAttribute{Optional: true, Computed: true,
-		MarkdownDescription: "The rule's name, matched ignoring case; it is returned as written. Archived rules are found too. Set `id` or `name`, not both."}
+		MarkdownDescription: "The rule's name, matched ignoring case and repeated white space (as Ledger's uniqueness is); it is returned as written. Archived rules are found too. Set `id` or `name`, not both."}
 	resp.Schema = schema.Schema{MarkdownDescription: "Reads one Ledger matching rule by identifier or by name. " + ruleGrantNote, Attributes: attrs}
 }
 
@@ -107,7 +107,7 @@ func (d *ruleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		}
 		var matches []client.MatchingRule
 		for _, it := range items {
-			if strings.EqualFold(it.Name, name.ValueString()) {
+			if ruleNameKey(it.Name) == ruleNameKey(name.ValueString()) {
 				matches = append(matches, it)
 			}
 		}
@@ -141,6 +141,12 @@ func (d *ruleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	set("version", found.Version)
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
+}
+
+// ruleNameKey is Ledger's NameKey for a rule name: white space collapsed and trimmed, case folded. A name typed with
+// repeated spaces or in another case finds the rule, as it does when Ledger enforces uniqueness.
+func ruleNameKey(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
 }
 
 // ---- ledger_rules ----

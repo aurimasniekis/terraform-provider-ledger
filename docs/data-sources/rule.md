@@ -29,7 +29,7 @@ output "streaming_confirming" {
 ### Optional
 
 - `id` (String) The Ledger identifier. Set `id` or `name`, not both.
-- `name` (String) The rule's name, matched ignoring case; it is returned as written. Archived rules are found too. Set `id` or `name`, not both.
+- `name` (String) The rule's name, matched ignoring case and repeated white space (as Ledger's uniqueness is); it is returned as written. Archived rules are found too. Set `id` or `name`, not both.
 
 ### Read-Only
 

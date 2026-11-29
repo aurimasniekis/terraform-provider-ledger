@@ -32,6 +32,8 @@ type fakeRules struct {
 	writes    int                        // creates and version-checked changes that were applied
 	evaluates int                        // dry-run calls
 	lastBody  map[string]json.RawMessage
+	// evaluateFault makes the dry run fail: a status code, or -1 to drop the connection without an answer.
+	evaluateFault int
 }
 
 func (f *fakeRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -83,6 +85,12 @@ func (f *fakeRules) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/rules/evaluate" && r.Method == http.MethodPost:
 		f.evaluates++
+		if f.evaluateFault == -1 {
+			panic(http.ErrAbortHandler)
+		} else if f.evaluateFault != 0 {
+			fail(f.evaluateFault, "dry_run_failed", "the dry run failed")
+			return
+		}
 		var b struct {
 			Expression string `json:"expression"`
 		}
@@ -345,6 +353,96 @@ func TestRuleConfirmingWithRootToken(t *testing.T) {
 				}
 				return nil
 			}},
+		},
+	})
+}
+
+func (f *fakeRules) setRootOnly(v bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rootOnly = v
+}
+
+// Turning confirming off is never a sensitive write, and the provider sends it first and alone: the rest of the same
+// apply (an unarchive, a change of expression, priority or purpose) then meets a rule that is not confirming, so a
+// token with only the rules:write grant is enough.
+func TestRuleTurningConfirmingOffWithOtherChangesNeedsNoRootToken(t *testing.T) {
+	f, factories := newFakeRules(t, false)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: ruleCfg("Pay", netflix, "  confirming = true\n  priority   = 10\n")},
+			{PreConfig: func() { f.setRootOnly(true) },
+				Config: ruleCfg("Pay", netflix+" and tx.currency == 'EUR'", "  confirming = false\n  priority   = 20\n"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("ledger_rule.r", "confirming", "false"),
+					resource.TestCheckResourceAttr("ledger_rule.r", "priority", "20"),
+					func(_ *terraform.State) error {
+						if m := f.only(); m.Confirming || m.Priority != 20 || !strings.HasSuffix(m.Expression, "'EUR'") {
+							return fmt.Errorf("the change must be applied in full: %+v", m)
+						}
+						return nil
+					})},
+		},
+	})
+}
+
+func TestRuleUnarchiveWithConfirmingOffNeedsNoRootToken(t *testing.T) {
+	f, factories := newFakeRules(t, false)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: ruleCfg("Pay", netflix, "  confirming = true\n  archived   = true\n")},
+			// unarchiving a confirming rule alone is sensitive; together with confirming = false it is not
+			{PreConfig: func() { f.setRootOnly(true) }, Config: ruleCfg("Pay", netflix, "  confirming = false\n  archived   = false\n"),
+				Check: func(_ *terraform.State) error {
+					if m := f.only(); m.Confirming || m.Archived {
+						return fmt.Errorf("the rule must be unarchived and not confirming: %+v", m)
+					}
+					return nil
+				}},
+			// and turning it off while archiving needs no root token either
+			{Config: ruleCfg("Pay", netflix, "  confirming = false\n  archived   = true\n")},
+		},
+	})
+}
+
+// The plan-time check is best effort: whatever goes wrong with the dry run, the plan stays quiet.
+func TestRuleModifyPlanStaysSilentWhenTheDryRunFails(t *testing.T) {
+	for name, fault := range map[string]int{"forbidden": 403, "server error": 500, "unavailable": 503, "connection dropped": -1} {
+		t.Run(name, func(t *testing.T) {
+			f, factories := newFakeRules(t, false)
+			f.evaluateFault = fault
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: factories,
+				Steps: []resource.TestStep{
+					{Config: ruleCfg("Pay", netflix, ""), PlanOnly: true, ExpectNonEmptyPlan: true},
+					{PreConfig: func() {
+						f.mu.Lock()
+						defer f.mu.Unlock()
+						if f.evaluates == 0 || f.writes != 0 {
+							t.Errorf("the dry run must have been tried (%d) and nothing stored (%d writes)", f.evaluates, f.writes)
+						}
+					}, Config: ruleCfg("Pay", netflix, "")},
+					// a changed expression is checked again at plan time, and stays quiet
+					{Config: ruleCfg("Pay", netflix+" and tx.currency == 'EUR'", ""), PlanOnly: true, ExpectNonEmptyPlan: true},
+					{Config: ruleCfg("Pay", netflix+" and tx.currency == 'EUR'", "")},
+				},
+			})
+		})
+	}
+}
+
+func TestRuleDataSourceNameIgnoresCaseAndWhiteSpace(t *testing.T) {
+	_, factories := newFakeRules(t, false)
+	data := "\ndata \"ledger_rule\" \"by_name\" {\n  name       = \"  NETFLIX \\t streaming  \"\n  depends_on = [ledger_rule.r]\n}\n"
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: ruleCfg("Netflix streaming", netflix, "") + data, Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttrPair("data.ledger_rule.by_name", "id", "ledger_rule.r", "id"),
+				resource.TestCheckResourceAttr("data.ledger_rule.by_name", "expression", netflix),
+			)},
 		},
 	})
 }
