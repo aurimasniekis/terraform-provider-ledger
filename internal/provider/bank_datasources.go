@@ -37,12 +37,25 @@ type bankCapabilitiesModel struct {
 }
 
 type bankApplicationModel struct {
-	Provider      string                `tfsdk:"provider_name"`
-	Name          string                `tfsdk:"name"`
-	Mode          string                `tfsdk:"mode"`
-	Environment   string                `tfsdk:"environment"`
-	AccountAccess string                `tfsdk:"account_access"`
-	Capabilities  bankCapabilitiesModel `tfsdk:"capabilities"`
+	ID              *string               `tfsdk:"id"`
+	Provider        string                `tfsdk:"provider_name"`
+	Name            string                `tfsdk:"name"`
+	Mode            string                `tfsdk:"mode"`
+	Environment     string                `tfsdk:"environment"`
+	BaseURL         *string               `tfsdk:"base_url"`
+	Enabled         bool                  `tfsdk:"enabled"`
+	Source          string                `tfsdk:"source"`
+	PrivateKeySet   bool                  `tfsdk:"private_key_set"`
+	PrivateKeyState *string               `tfsdk:"private_key_state"`
+	PublicKeySHA256 *string               `tfsdk:"public_key_sha256"`
+	AccountAccess   string                `tfsdk:"account_access"`
+	ApplyState      string                `tfsdk:"apply_state"`
+	ApplyStateCode  *string               `tfsdk:"apply_state_code"`
+	ApplyStateAt    *string               `tfsdk:"apply_state_at"`
+	Version         *int64                `tfsdk:"version"`
+	CreatedAt       *string               `tfsdk:"created_at"`
+	UpdatedAt       *string               `tfsdk:"updated_at"`
+	Capabilities    bankCapabilitiesModel `tfsdk:"capabilities"`
 }
 
 type bankInstitutionModel struct {
@@ -179,11 +192,25 @@ func bankErrorSchema(desc string) schema.SingleNestedAttribute {
 
 func bankApplicationItemSchema() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
-		"provider_name":  str("The banking-data provider, for example `enable_banking`."),
-		"name":           str("The operator's name for the application; connections record it."),
-		"mode":           str("The provider's own mode terminology, `app` or `developer`. It is neither production nor sandbox."),
-		"environment":    str("`production` or `sandbox`."),
-		"account_access": str("`all` reaches every account the person consents to; `linked_only` (developer mode) only accounts linked to the application at the provider."),
+		"id":            str("The Ledger identifier (a ULID) of a stored application; null for a configured one."),
+		"provider_name": str("The banking-data provider, for example `enablebanking`."),
+		"name":          str("The operator's name for the application; connections record it."),
+		"mode":          str("The provider's own mode terminology, `app` or `developer`. It is neither production nor sandbox."),
+		"environment":   str("`production` or `sandbox`."),
+		"base_url":      str("The application's own provider address, or null when it uses the shared `base_url` of `ledger_settings_banking` (always null for a configured application)."),
+		"enabled":       boolean("Whether the application is in force. A disabled application is listed but refused for new connections; its connections show as disconnected."),
+		"source": str("`config` for an application defined on the Ledger host (read-only: Ledger refuses a write with `setting_pinned`) or `api` for a stored one, " +
+			"which `ledger_bank_application` manages."),
+		"private_key_set":   boolean("Whether Ledger holds the application's private key. The key itself is never returned."),
+		"private_key_state": str("`ok`, or `unreadable` when a stored key does not open with Ledger's key-encryption key; null when no key is stored through the API."),
+		"public_key_sha256": str("The SHA-256 of the public key (DER SubjectPublicKeyInfo), lower-case hex, to compare with the provider's Control Panel."),
+		"apply_state":       str("`applied`, or `failed` when the application could not be built after the last write (see `apply_state_code`)."),
+		"apply_state_code":  str("A stable error code when `apply_state` is `failed`, else null."),
+		"apply_state_at":    str("When `apply_state` was last set (RFC 3339, UTC), or null."),
+		"version":           num("The optimistic-concurrency version of a stored application; null for a configured one."),
+		"created_at":        str("When a stored application was created (RFC 3339, UTC); null for a configured one."),
+		"updated_at":        str("When a stored application last changed (RFC 3339, UTC); null for a configured one."),
+		"account_access":    str("`all` reaches every account the person consents to; `linked_only` (developer mode) only accounts linked to the application at the provider."),
 		"capabilities": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "What the application can do. A number of zero means not known, never none.",
 			Attributes: map[string]schema.Attribute{
 				"balance_types":              schema.ListAttribute{Computed: true, ElementType: types.StringType, MarkdownDescription: "The balance types the provider can report: `booked`, `available`, `expected` or `other`."},
@@ -272,8 +299,9 @@ func (d *bankApplicationsDataSource) Metadata(_ context.Context, req datasource.
 
 func (d *bankApplicationsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Lists the banking-data provider applications Ledger is configured with, with each one's mode, environment, account access and capabilities. " +
-			"Credentials are never shown, and Terraform cannot configure an application. " + bankReadNote,
+		MarkdownDescription: "Lists the banking-data provider applications Ledger knows: those defined on the Ledger host (`source = \"config\"`, read-only) and those stored through the API " +
+			"(`source = \"api\"`, managed by `ledger_bank_application`), **disabled ones included**, with each one's mode, environment, account access, capabilities and apply state. " +
+			"Credentials are never shown: the private key is only reported as set, with its public-key fingerprint, and the application id (`app_id`) is not listed. " + bankReadNote,
 		Attributes: map[string]schema.Attribute{
 			"items": schema.ListNestedAttribute{Computed: true, MarkdownDescription: "The applications.",
 				NestedObject: schema.NestedAttributeObject{Attributes: bankApplicationItemSchema()}},
@@ -297,7 +325,19 @@ func (d *bankApplicationsDataSource) Read(ctx context.Context, _ datasource.Read
 		if bt == nil {
 			bt = []string{}
 		}
-		items = append(items, bankApplicationModel{Provider: a.Provider, Name: a.Name, Mode: a.Mode, Environment: a.Environment, AccountAccess: a.AccountAccess,
+		code := a.ApplyState.Code
+		var codePtr *string
+		if code != "" {
+			codePtr = &code
+		}
+		var fp *string
+		if a.PublicKeySHA256 != "" {
+			fp = &a.PublicKeySHA256
+		}
+		items = append(items, bankApplicationModel{ID: a.ID, Provider: a.Provider, Name: a.Name, Mode: a.Mode, Environment: a.Environment, BaseURL: a.BaseURL,
+			Enabled: a.Enabled, Source: a.Source, PrivateKeySet: a.PrivateKeySet, PrivateKeyState: a.PrivateKeyState, PublicKeySHA256: fp,
+			AccountAccess: a.AccountAccess, ApplyState: a.ApplyState.State, ApplyStateCode: codePtr, ApplyStateAt: a.ApplyState.At,
+			Version: a.Version, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
 			Capabilities: bankCapabilitiesModel{BalanceTypes: bt, PendingTransactions: a.Capabilities.PendingTransactions,
 				MaxConsentValidityDays: a.Capabilities.MaxConsentValidityDays, MaxHistoryDays: a.Capabilities.MaxHistoryDays,
 				BackgroundFetchesDay: a.Capabilities.BackgroundFetchesDay}})

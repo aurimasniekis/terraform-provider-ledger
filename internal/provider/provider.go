@@ -181,6 +181,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewManualPaymentResource, NewStatusOverrideResource,
 		// Matching rules (task TS4, ADR-0019).
 		NewRuleResource,
+		// A stored Enable Banking application with a write-only key (task TS2, ADR-0018).
+		NewBankApplicationResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	resources = append(resources, settingsGroupResources()...)

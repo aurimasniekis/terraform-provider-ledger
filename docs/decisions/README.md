@@ -19,6 +19,7 @@ Significant tradeoffs are recorded here as numbered ADRs. Start from [0000-templ
 - [ADR-0015: API tokens: the one secret kept in state](0015-api-tokens.md)
 - [ADR-0016: Settings group resources and the deployment settings data source](0016-settings-group-resources.md)
 - [ADR-0017: Decision provider, task and consent resources](0017-decision-resources.md)
+- [ADR-0018: The bank application resource](0018-bank-application-resource.md)
 - [ADR-0019: The rule resource and data sources](0019-rule-resource.md)
 
 An accepted ADR is not rewritten. Supersede it with a new ADR and link the two.
