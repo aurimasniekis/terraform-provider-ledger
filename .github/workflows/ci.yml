@@ -110,6 +110,8 @@ jobs:
           go-version-file: go.mod
       - name: Build the provider with CGO_ENABLED=0
         run: make build
+      - name: Check THIRD_PARTY_NOTICES.txt against the compiled module set
+        run: make notices-check
 
   docs:
     name: provider docs are up to date (tfplugindocs)
