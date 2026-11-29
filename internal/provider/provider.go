@@ -179,6 +179,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewAPITokenResource,
 		// Manual payments and status overrides (task F4, ADR-0011).
 		NewManualPaymentResource, NewStatusOverrideResource,
+		// A stored Enable Banking application with a write-only key (task TS2, ADR-0018).
+		NewBankApplicationResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	resources = append(resources, settingsGroupResources()...)

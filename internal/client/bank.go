@@ -15,15 +15,37 @@ type BankCapabilities struct {
 	BackgroundFetchesDay   int64    `json:"background_fetches_per_day"`
 }
 
-// BankApplication is a banking-data provider application the deployment is configured with. Credentials are never part of it.
+// BankApplication is a banking-data provider application, configured on the Ledger host (Source "config") or written
+// through the API (Source "api", go-ledger ADR-0066 S7). Credentials are never part of it: the private key is only
+// reported as set, with the SHA-256 fingerprint of its public key. A configured application has no ID, AppID, Version
+// or timestamps, and no BaseURL (it uses the shared one of the banking settings).
 type BankApplication struct {
-	Provider      string           `json:"provider"`
-	Name          string           `json:"name"`
-	Mode          string           `json:"mode"`
-	Environment   string           `json:"environment"`
-	AccountAccess string           `json:"account_access"`
-	Capabilities  BankCapabilities `json:"capabilities"`
+	ID              *string            `json:"id"`
+	Provider        string             `json:"provider"`
+	Name            string             `json:"name"`
+	Mode            string             `json:"mode"`
+	Environment     string             `json:"environment"`
+	AppID           *string            `json:"app_id"`
+	BaseURL         *string            `json:"base_url"`
+	Enabled         bool               `json:"enabled"`
+	Source          string             `json:"source"`
+	PrivateKeySet   bool               `json:"private_key_set"`
+	PrivateKeySetAt *string            `json:"private_key_set_at"`
+	PrivateKeyState *string            `json:"private_key_state"`
+	PublicKeySHA256 string             `json:"public_key_sha256"`
+	AccountAccess   string             `json:"account_access"`
+	Capabilities    BankCapabilities   `json:"capabilities"`
+	ApplyState      SettingsApplyState `json:"apply_state"`
+	Version         *int64             `json:"version"`
+	CreatedAt       *string            `json:"created_at"`
+	UpdatedAt       *string            `json:"updated_at"`
 }
+
+// Sources of a bank application.
+const (
+	BankApplicationSourceConfig = "config"
+	BankApplicationSourceAPI    = "api"
+)
 
 // BankInstitution is a bank an application offers in a country.
 type BankInstitution struct {
