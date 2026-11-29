@@ -2,6 +2,7 @@
 # Used by .github/workflows/release.yml on version tags, and by `make release-check` / `make release-snapshot`.
 # Required environment for a real release: GITHUB_TOKEN and GPG_FINGERPRINT (secret values are never stored here).
 version: 2
+project_name: terraform-provider-ledger
 
 before:
   hooks:
