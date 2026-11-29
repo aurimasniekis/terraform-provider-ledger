@@ -92,8 +92,12 @@ resource "ledger_settings_auth" "this" {
 						return err
 					}
 					var level string
-					if ok, err := g.Member("level", &level); err != nil || !ok || level != "debug" {
-						return fmt.Errorf("Ledger holds level %q (%v, %v)", level, ok, err)
+					ok, err := g.Member("level", &level)
+					if err != nil {
+						return err
+					}
+					if !ok || level != "debug" {
+						return fmt.Errorf("Ledger holds level %q (present: %v)", level, ok)
 					}
 					return nil
 				},

@@ -255,7 +255,7 @@ func fromAPI(raw json.RawMessage, m settingsMember, prior attr.Value) (attr.Valu
 	if len(raw) == 0 || string(raw) == "null" {
 		return settingsNull(m), nil
 	}
-	bad := fmt.Errorf("Ledger returned %s in a form this provider does not expect", m.key)
+	bad := fmt.Errorf("the answer for %s is in a form this provider does not expect", m.key)
 	switch m.kind {
 	case skBool:
 		var b bool

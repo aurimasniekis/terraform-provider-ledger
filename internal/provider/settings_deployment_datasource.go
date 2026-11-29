@@ -25,13 +25,6 @@ type deploymentSettingsDataSource struct{ client *client.Client }
 // NewDeploymentSettingsDataSource is the data source constructor.
 func NewDeploymentSettingsDataSource() datasource.DataSource { return &deploymentSettingsDataSource{} }
 
-type deploymentSettingModel struct {
-	Key    types.String `tfsdk:"key"`
-	Source types.String `tfsdk:"source"`
-	Value  types.String `tfsdk:"value"`
-	Set    types.Bool   `tfsdk:"set"`
-}
-
 var deploymentSettingType = map[string]attr.Type{"key": types.StringType, "source": types.StringType, "value": types.StringType, "set": types.BoolType}
 
 type deploymentSettingsModel struct {
