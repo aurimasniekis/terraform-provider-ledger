@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
 )
@@ -18,12 +20,10 @@ import (
 // to decide on, and the key is only sealed and stored).
 const accDecisionKey = "acceptance-decision-api-key"
 
-// TestDecisionResources runs the decision provider, task and consent resources against the pinned Ledger with its root
-// token: a write-only provider key (set, never in state), an enabled task validated by Ledger, a consent granted with an
-// attestation-free statement, import of all three, the data sources, and destroy (reset, reset, revoke).
-func TestDecisionResources(t *testing.T) {
-	s, c := userFixture(t)
-	const head = `
+// decisionHead is the provider and the categorisation task. The model and the fallback routes are the inputs the plan-check
+// steps change; fallback is a complete HCL line (or empty, which leaves the attribute out, as the base configuration does).
+func decisionHead(model, fallback string) string {
+	return `
 resource "ledger_decision_provider" "openai" {
   name               = "openai"
   api_key_wo         = "` + accDecisionKey + `"
@@ -35,14 +35,22 @@ resource "ledger_decision_task" "categorisation" {
   depends_on        = [ledger_decision_provider.openai]
   enabled           = true
   decision_provider = "openai"
-  model             = "acceptance-model"
+  model             = "` + model + `"
   fields            = ["description", "amount", "candidate_names"]
   monthly_requests  = 500
   auto_apply        = true
 
   auto_apply_min_confidence = "0.85"
-}
+` + fallback + `}
 `
+}
+
+// TestDecisionResources runs the decision provider, task and consent resources against the pinned Ledger with its root
+// token: a write-only provider key (set, never in state), an enabled task validated by Ledger, a consent granted with an
+// attestation-free statement, import of all three, the data sources, and destroy (reset, reset, revoke).
+func TestDecisionResources(t *testing.T) {
+	s, c := userFixture(t)
+	head := decisionHead("acceptance-model", "")
 	const consent = `
 resource "ledger_decision_consent" "openai_categorisation" {
   depends_on        = [ledger_decision_task.categorisation]
@@ -52,7 +60,7 @@ resource "ledger_decision_consent" "openai_categorisation" {
   fields            = ["description", "amount", "candidate_names"]
 }
 `
-	const base = head + consent
+	base := head + consent
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -89,6 +97,23 @@ resource "ledger_decision_task" "categorisation" {
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "state", "active"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "attestations.#", "0"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "fields.#", "3"),
+			)},
+			// A change of the model or of the fallback routes makes effective_fields and effective_fields_by_route unknown in
+			// the plan: Ledger decides what a provider receives from them, so the value of the last apply is not reused.
+			// Each step changes one input only, so each check stands for that input. The last step restores the base.
+			{Config: decisionHead("acceptance-model-2", "") + consent, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectUnknownValue("ledger_decision_task.categorisation", tfjsonpath.New("effective_fields")),
+				plancheck.ExpectUnknownValue("ledger_decision_task.categorisation", tfjsonpath.New("effective_fields_by_route")),
+			}}},
+			{Config: decisionHead("acceptance-model-2", "  fallback          = [\"openai:acceptance-fallback\"]\n") + consent, ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectUnknownValue("ledger_decision_task.categorisation", tfjsonpath.New("effective_fields")),
+				plancheck.ExpectUnknownValue("ledger_decision_task.categorisation", tfjsonpath.New("effective_fields_by_route")),
+			}}},
+			{Config: base, Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "model", "acceptance-model"),
+				resource.TestCheckNoResourceAttr("ledger_decision_task.categorisation", "fallback.#"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.#", "3"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields_by_route.#", "1"),
 			)},
 			// A second consent for the same provider and purpose is refused while the first is active.
 			{Config: base + `
