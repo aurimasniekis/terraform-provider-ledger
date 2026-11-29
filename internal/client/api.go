@@ -40,6 +40,28 @@ type APIError struct {
 	RequestID string
 	// CurrentVersion is the server's current version of the object, when the answer was a version conflict.
 	CurrentVersion int64
+	// Field is the member a validation error is about, and Fields lists every invalid member when there are several.
+	Field  string
+	Fields []FieldError
+}
+
+// FieldError is one invalid member of a validation error.
+type FieldError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+// FieldMessage returns the message of the validation error on field, or "" when the answer has none for it.
+func (e *APIError) FieldMessage(field string) string {
+	for _, f := range e.Fields {
+		if f.Field == field {
+			return f.Message
+		}
+	}
+	if e.Field == field {
+		return e.Message
+	}
+	return ""
 }
 
 // Error implements error.
@@ -200,15 +222,17 @@ func (c *Client) send(ctx context.Context, req *http.Request) (*http.Response, e
 func decodeError(resp *http.Response, raw []byte) error {
 	ae := &APIError{Status: resp.StatusCode, RequestID: resp.Header.Get("X-Request-ID")}
 	var env struct {
-		Code           string `json:"code"`
-		Message        string `json:"message"`
-		RequestID      string `json:"request_id"`
+		Code           string       `json:"code"`
+		Message        string       `json:"message"`
+		Field          string       `json:"field"`
+		Errors         []FieldError `json:"errors"`
+		RequestID      string       `json:"request_id"`
 		Reconciliation *struct {
 			CurrentVersion int64 `json:"current_version"`
 		} `json:"reconciliation"`
 	}
 	if json.Unmarshal(raw, &env) == nil {
-		ae.Code, ae.Message = env.Code, env.Message
+		ae.Code, ae.Message, ae.Field, ae.Fields = env.Code, env.Message, env.Field, env.Errors
 		if env.RequestID != "" {
 			ae.RequestID = env.RequestID
 		}

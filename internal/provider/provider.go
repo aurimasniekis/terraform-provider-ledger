@@ -179,6 +179,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewAPITokenResource,
 		// Manual payments and status overrides (task F4, ADR-0011).
 		NewManualPaymentResource, NewStatusOverrideResource,
+		// Matching rules (task TS4, ADR-0019).
+		NewRuleResource,
 		// A stored Enable Banking application with a write-only key (task TS2, ADR-0018).
 		NewBankApplicationResource,
 	}
@@ -207,6 +209,8 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewManualPaymentDataSource, NewManualPaymentsDataSource, NewStatusOverrideDataSource,
 		// The read-only view of the deployment settings (task TS1, ADR-0016).
 		NewDeploymentSettingsDataSource,
+		// Matching rules (task TS4, ADR-0019).
+		NewRuleDataSource, NewRulesDataSource,
 		// Decision consents (task TS3, ADR-0017); the provider and task data sources are added below.
 		NewDecisionConsentDataSource, NewDecisionConsentsDataSource,
 	}, decisionObjectDataSources()...), reportDataSources()...)
