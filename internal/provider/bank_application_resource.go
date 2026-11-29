@@ -30,7 +30,7 @@ var (
 	_ resource.ResourceWithImportState = (*bankApplicationResource)(nil)
 )
 
-var bankApplicationNameRegexp = regexp.MustCompile("^[a-z0-9_-]{1,64}$")
+var bankApplicationNameRegexp = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,63}$")
 
 // bankApplicationResource manages an Enable Banking application that Ledger stores (go-ledger ADR-0066 S7, ADR-0018 of
 // this provider). It is addressed by name; the private key is write-only.
@@ -105,7 +105,8 @@ func (keyAttrsUnlessReplaced) PlanModifyString(ctx context.Context, req planmodi
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if cur.Equal(prior) {
+	// A null planned version (removed from the configuration) leaves the key as it is: unchanged.
+	if cur.IsNull() || cur.Equal(prior) {
 		resp.PlanValue = req.StateValue
 	}
 }
@@ -125,7 +126,8 @@ func (r *bankApplicationResource) Schema(_ context.Context, _ resource.SchemaReq
 			bankApplicationNote + "\n\n" +
 			"**The private key is write-only** (`private_key_wo`, Terraform 1.11 or later): it is sent when the application is created and when `private_key_wo_version` is raised, " +
 			"and it never reaches the plan or the state. Ledger seals it and reports only that it is set, with the SHA-256 fingerprint of the public key (`public_key_sha256`) " +
-			"to compare with the Enable Banking Control Panel. A key can be replaced, not removed (delete the application instead).\n\n" +
+			"to compare with the Enable Banking Control Panel. A key can be replaced, not removed (delete the application instead). " +
+			"Replacing the key keeps the application, its id and its connections, but whether Enable Banking still accepts existing sessions after a key change (the new public key must also be registered at the provider) is **unverified**: check a refresh of the connections after rotating the key, and reconnect if it fails.\n\n" +
 			"**Applications configured on the Ledger host are read-only.** The two slots Ledger's own configuration can enable (`app` and `developer`) appear in " +
 			"`data.ledger_bank_applications` with `source = \"config\"`. This resource cannot manage them: Ledger refuses a write with `setting_pinned`, and a stored application cannot take their name (`conflict`). " +
 			"Importing one is refused.\n\n" +
@@ -142,8 +144,8 @@ func (r *bankApplicationResource) Schema(_ context.Context, _ resource.SchemaReq
 			"id": schema.StringAttribute{Computed: true, MarkdownDescription: "The Ledger identifier (a ULID), the stable key of the application and of its sealed key.",
 				PlanModifiers: computedFixed},
 			"name": schema.StringAttribute{Required: true,
-				Validators: []validator.String{stringvalidator.RegexMatches(bankApplicationNameRegexp, "must be 1 to 64 lower-case letters, digits, '-' or '_'")},
-				MarkdownDescription: "The application's name, 1 to 64 of `a-z`, `0-9`, `-` and `_`. Connections record it. It can be renamed in place while no connection records the application. " +
+				Validators: []validator.String{stringvalidator.RegexMatches(bankApplicationNameRegexp, "must be 1 to 64 lower-case letters, digits, '-' or '_', starting with a letter or digit")},
+				MarkdownDescription: "The application's name, 1 to 64 of `a-z`, `0-9`, `-` and `_`, starting with a letter or digit. Connections record it. It can be renamed in place while no connection records the application. " +
 					"A name already recorded by connections made with another mode or environment is refused; a name of a configured application is refused."},
 			"provider_name": schema.StringAttribute{Computed: true, MarkdownDescription: "The banking-data provider (`enablebanking` is the only one).",
 				PlanModifiers: computedFixed},
@@ -163,10 +165,10 @@ func (r *bankApplicationResource) Schema(_ context.Context, _ resource.SchemaReq
 					"its connections keep their data and show as disconnected."},
 			"private_key_wo": schema.StringAttribute{Required: true, WriteOnly: true, Sensitive: true,
 				MarkdownDescription: "The application's RSA private key, PEM encoded (PKCS#8 or PKCS#1, at least 2048 bits). Write-only: never stored in the plan or the state, and not shown. " +
-					"Supply it from an ephemeral source, not a literal checked into version control. A change to this value alone does nothing; raise `private_key_wo_version` to send it."},
+					"Supply it from an ephemeral source, not a literal checked into version control. A change to this value alone does nothing; raise `private_key_wo_version` to send it. Replacing the key keeps the application, its id and its connections, but whether Enable Banking still accepts existing sessions after a key change (the new public key must also be registered at the provider) is **unverified**: check a refresh of the connections after rotating the key, and reconnect if it fails."},
 			"private_key_wo_version": schema.Int64Attribute{Optional: true, Validators: []validator.Int64{int64validator.AtLeast(0)},
 				MarkdownDescription: "A number you raise to replace the stored key with the current `private_key_wo`. Terraform stores it (it is not secret). " +
-					"The key is always sent on create. Removing the version does not remove the key (Ledger cannot hold an application without one)."},
+					"The key is always sent on create. Removing the version does not remove the key (Ledger cannot hold an application without one). Replacing the key keeps the application, its id and its connections, but whether Enable Banking still accepts existing sessions after a key change (the new public key must also be registered at the provider) is **unverified**: check a refresh of the connections after rotating the key, and reconnect if it fails."},
 			"public_key_sha256": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{keyAttrsUnlessReplaced{}},
 				MarkdownDescription: "The SHA-256 of the public key (DER SubjectPublicKeyInfo), lower-case hex, for comparing with the Control Panel without the key leaving Ledger."},
 			"private_key_set": schema.BoolAttribute{Computed: true, PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
@@ -205,7 +207,7 @@ func bankApplicationHint(err error) string {
 	case client.IsVersionConflict(err):
 		return versionConflictDetail(err)
 	case ae.Code == client.CodeSettingPinned:
-		return detail + " Ledger's own configuration (a flag, the environment, a .env file or YAML) defines this application, so the API cannot change it. Choose another name for an application managed here."
+		return detail + " Ledger's own configuration (a flag, the environment, a .env file or YAML) defines this application, so the API cannot change it. Remove the host-configured slot, or remove this resource from the state (terraform state rm); renaming the stored application is refused as well."
 	case ae.Code == client.CodeBankApplicationNameInUse:
 		return detail + " Bank connections already record this name with a different mode or environment, and adopting them is refused so that a sandbox or restricted application cannot silently stand in for a production one. Choose another name, or use the mode and environment those connections were made with (see data.ledger_bank_connections)."
 	case ae.Code == client.CodeConflict:
@@ -293,16 +295,27 @@ func (r *bankApplicationResource) find(ctx context.Context, name, id string) (cl
 	if err != nil && !client.IsNotFound(err) {
 		return client.BankApplication{}, false, err
 	}
+	var cfgView *client.BankApplication
 	if err == nil && a.Source == client.BankApplicationSourceConfig {
 		// A host configuration now defines the name; the stored application (if any) is found by identifier below.
 		if id == "" {
 			return a, true, nil
 		}
+		cfgView = &a
 	}
 	if id == "" {
 		return client.BankApplication{}, false, nil
 	}
-	return r.findByID(ctx, id)
+	stored, ok, err := r.findByID(ctx, id)
+	if err != nil || !ok {
+		return stored, ok, err
+	}
+	if cfgView != nil && stored.Name == cfgView.Name {
+		// ADR-0018 point 5: a host-configured slot shadows this stored application. Report the configured view, so that
+		// Read and Delete refuse instead of acting on a row the name no longer reaches.
+		return *cfgView, true, nil
+	}
+	return stored, ok, nil
 }
 
 func (r *bankApplicationResource) findByID(ctx context.Context, id string) (client.BankApplication, bool, error) {
@@ -335,7 +348,7 @@ func (r *bankApplicationResource) Read(ctx context.Context, req resource.ReadReq
 	}
 	if a.Source != client.BankApplicationSourceAPI {
 		resp.Diagnostics.AddError("The bank application is configured on the Ledger host",
-			fmt.Sprintf("Ledger's own configuration now defines an application named %q (source %q), which the API cannot change. Remove this resource from the state (terraform state rm) or rename the stored application.", a.Name, a.Source))
+			fmt.Sprintf("Ledger's own configuration now defines an application named %q (source %q), which the API cannot change. A host-configured slot shadows the stored application of this resource. Remove the host-configured slot, or remove this resource from the state (terraform state rm); renaming the stored application is refused as well.", a.Name, a.Source))
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, bankApplicationFrom(a, st.PrivateKeyWOVersion))...)
@@ -417,7 +430,7 @@ func (r *bankApplicationResource) Delete(ctx context.Context, req resource.Delet
 	case !found:
 		return
 	case cur.Source != client.BankApplicationSourceAPI || cur.Version == nil:
-		resp.Diagnostics.AddError("The bank application is configured on the Ledger host", "Ledger cannot delete an application its own configuration defines.")
+		resp.Diagnostics.AddError("The bank application is configured on the Ledger host", "A host-configured slot shadows this stored application, and Ledger cannot delete an application its own configuration defines. Remove the host-configured slot, or remove this resource from the state (terraform state rm); renaming is refused as well.")
 		return
 	}
 	// The version just read is used: the intent is "gone", whatever else changed meanwhile.

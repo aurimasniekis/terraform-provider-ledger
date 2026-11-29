@@ -15,9 +15,15 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
@@ -498,4 +504,149 @@ func TestBankApplicationsDataSourceListsStoredAndConfigured(t *testing.T) {
 			),
 		}},
 	})
+}
+
+// shadowBankApplications wraps the fake the way a host configuration that takes a stored application's name behaves:
+// GET by name answers the configured view, the list has both, and a write answers setting_pinned.
+type shadowBankApplications struct {
+	inner *fakeBankApplications
+	mu    sync.Mutex
+	name  string
+}
+
+func (s *shadowBankApplications) shadow(name string) { s.mu.Lock(); s.name = name; s.mu.Unlock() }
+
+func (s *shadowBankApplications) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	name := s.name
+	s.mu.Unlock()
+	p := strings.TrimPrefix(r.URL.Path, "/api/v1")
+	reply := func(code int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	cfgView := func() map[string]any {
+		v := s.inner.configured()
+		v["name"] = name
+		return v
+	}
+	switch {
+	case name == "":
+	case p == "/bank-applications/"+name && r.Method == http.MethodGet:
+		reply(200, cfgView())
+		return
+	case p == "/bank-applications/"+name:
+		reply(409, map[string]any{"code": "setting_pinned", "message": "bank application " + name + " is set by the configuration (yaml)", "request_id": "R"})
+		return
+	case p == "/bank-applications" && r.Method == http.MethodGet:
+		rec := httptest.NewRecorder()
+		s.inner.ServeHTTP(rec, r)
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		items, _ := out["items"].([]any)
+		out["items"] = append(items, cfgView())
+		reply(200, out)
+		return
+	}
+	s.inner.ServeHTTP(w, r)
+}
+
+func TestBankApplicationShadowedByHostConfiguration(t *testing.T) {
+	requireTerraform(t)
+	f := newFakeBankApplications()
+	sh := &shadowBankApplications{inner: f}
+	srv := httptest.NewServer(withAPIDocument(sh))
+	t.Cleanup(srv.Close)
+	t.Setenv("LEDGER_ENDPOINT", srv.URL)
+	t.Setenv("LEDGER_TOKEN", "unit-token")
+	factories := map[string]func() (tfprotov6.ProviderServer, error){"ledger": providerserver.NewProtocol6WithError(New("test")())}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []resource.TestStep{
+			{Config: bankAppConfig("main", "", bankKeyOne, 1)},
+			// A host-configured slot takes the name: the refresh reports it (ADR-0018 point 5) instead of adopting the view.
+			{PreConfig: func() { sh.shadow("main") }, Config: bankAppConfig("main", "", bankKeyOne, 1),
+				ExpectError: regexp.MustCompile(`(?s)configured on the Ledger host.*shadows\s+the\s+stored\s+application.*terraform\s+state\s+rm`)},
+			// The destroy reads first and is refused the same way, so nothing is written to the configured slot.
+			{Config: bankAppConfig("main", "", bankKeyOne, 1), Destroy: true,
+				ExpectError: regexp.MustCompile(`(?s)configured on the Ledger host.*shadows\s+(the|this)\s+stored\s+application`)},
+			// Without the shadow the stored application is reachable again and destroy works.
+			{PreConfig: func() { sh.shadow("") }, Config: bankAppConfig("main", "", bankKeyOne, 1), Destroy: true},
+		},
+	})
+}
+
+func TestWarnAdopted(t *testing.T) {
+	f := newFakeBankApplications()
+	f.connCount["main"] = 2
+	f.connCount["other"] = 1
+	srv := httptest.NewServer(withAPIDocument(f))
+	defer srv.Close()
+	c, err := client.New(client.Config{Endpoint: srv.URL, Token: "unit-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &bankApplicationResource{client: c}
+	var d diag.Diagnostics
+	r.warnAdopted(context.Background(), "main", &d)
+	if d.HasError() || d.WarningsCount() != 1 || !strings.Contains(d[0].Detail(), "2 bank connection(s)") || !strings.Contains(d[0].Detail(), "bank_application.adopted") {
+		t.Fatalf("diagnostics %v", d)
+	}
+	d = nil
+	r.warnAdopted(context.Background(), "unused", &d)
+	if len(d) != 0 {
+		t.Fatalf("no connection, no warning: %v", d)
+	}
+	// A failure to read the connections is not a failure of the write.
+	srv.Close()
+	d = nil
+	r.warnAdopted(context.Background(), "main", &d)
+	if len(d) != 0 {
+		t.Fatalf("unreachable: %v", d)
+	}
+}
+
+func TestKeyAttrsUnlessReplacedNullVersionIsUnchanged(t *testing.T) {
+	ctx := context.Background()
+	var sch fwresource.SchemaResponse
+	(&bankApplicationResource{}).Schema(ctx, fwresource.SchemaRequest{}, &sch)
+	obj := sch.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	raw := func(version *int64) tftypes.Value {
+		vals := map[string]tftypes.Value{}
+		for name, typ := range obj.AttributeTypes {
+			vals[name] = tftypes.NewValue(typ, nil)
+		}
+		if version != nil {
+			vals["private_key_wo_version"] = tftypes.NewValue(tftypes.Number, *version)
+		}
+		return tftypes.NewValue(obj, vals)
+	}
+	one, two := int64(1), int64(2)
+	run := func(state, plan *int64) string {
+		req := planmodifier.StringRequest{
+			State:      tfsdk.State{Schema: sch.Schema, Raw: raw(state)},
+			Plan:       tfsdk.Plan{Schema: sch.Schema, Raw: raw(plan)},
+			PlanValue:  types.StringUnknown(),
+			StateValue: types.StringValue("fingerprint"),
+		}
+		resp := planmodifier.StringResponse{PlanValue: req.PlanValue}
+		keyAttrsUnlessReplaced{}.PlanModifyString(ctx, req, &resp)
+		if resp.Diagnostics.HasError() {
+			t.Fatal(resp.Diagnostics)
+		}
+		if resp.PlanValue.IsUnknown() {
+			return "unknown"
+		}
+		return resp.PlanValue.ValueString()
+	}
+	if got := run(&one, &one); got != "fingerprint" {
+		t.Errorf("same version: %q", got)
+	}
+	if got := run(&one, nil); got != "fingerprint" {
+		t.Errorf("a removed version is unchanged: %q", got)
+	}
+	if got := run(&one, &two); got != "unknown" {
+		t.Errorf("a raised version replaces the key: %q", got)
+	}
 }
