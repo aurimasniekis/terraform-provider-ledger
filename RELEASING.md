@@ -7,13 +7,16 @@ Releases are cut by pushing a version tag. `.github/workflows/release.yml` then 
 - Repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE` (the key already registered for the Terraform Registry namespace). Never print or commit them.
 - `make check` passes on the commit to be tagged. CI also runs `make release-check release-snapshot` and `make release-targets-check`.
 
+The release history is in [CHANGELOG.md](CHANGELOG.md) (Keep a Changelog, SemVer): before tagging, move the `Unreleased` entries under the new version and update the compare links. The date is set (replacing `TBD`) in a one-line commit on `work` right before the `work` into `main` pull request, so the tagged tree never ships `TBD`. Provider version reporting comes from `main.version`, which GoReleaser sets from the tag without the leading `v` (tag `v0.1.0` reports `0.1.0`); a plain build reports `dev`. The release workflow has no `workflow_dispatch` trigger, so it cannot be rehearsed on GitHub: rehearse locally (step 1) and through the CI job that runs the same targets. Rehearsals never sign or publish.
+
 ## Steps
 
 1. Check locally, without secrets or network publication: `make release-check`, `make release-snapshot` (output in `dist/`, which is git-ignored) and then `make release-targets-check`.
-2. Tag a commit on the default branch: `git tag -s vX.Y.Z -m "vX.Y.Z"` (the Registry needs a semantic version tag with the `v` prefix), then push the tag.
+2. Get the release-prep pull request into `work` green, set the date on `work`, then open the `work` into `main` pull request, get it approved and merge it. Create the signed tag on that `main` merge commit: `git tag -s vX.Y.Z -m "vX.Y.Z"` (the Registry needs a semantic version tag with the `v` prefix), then push the tag with the operator's approval.
 3. Watch the `release` workflow. It must produce zips, `terraform-provider-ledger_X.Y.Z_SHA256SUMS`, its `.sig`, and `terraform-provider-ledger_X.Y.Z_manifest.json`.
 4. Verify the signature: `gpg --verify terraform-provider-ledger_X.Y.Z_SHA256SUMS.sig terraform-provider-ledger_X.Y.Z_SHA256SUMS`, then `sha256sum -c` on the zips you use.
-5. **First release only: publishing on the Terraform Registry is a manual operator step** after the first signed tagged release (add the provider on the Registry with the namespace's signing key). Tell the infra space when that release exists. Later tags are picked up by the Registry automatically.
+5. Recreate `work` from `main` (merged branches are deleted automatically).
+6. **First release only: publishing on the Terraform Registry is a manual operator step** after the first signed tagged release (add the provider on the Registry with the namespace's signing key). Tell the infra space when that release exists. Later tags are picked up by the Registry automatically.
 
 ## Notes
 
