@@ -46,7 +46,8 @@ func TestReportSchemasAreValid(t *testing.T) {
 // the node must read them as nulls, not fail, and keep the rest of the match.
 func TestPurgedPaymentMatchDecodesNullTransaction(t *testing.T) {
 	v, d := paymentMatchNode().value(map[string]any{
-		"id": "01JD3Y4C8V9M2Q7W5R6T0XZ002", "transaction_id": nil, "transaction": nil, "purged_evidence": map[string]any{"counted": true},
+		"id": "01JD3Y4C8V9M2Q7W5R6T0XZ002", "transaction_id": nil, "transaction": nil,
+		"purged_evidence": map[string]any{"amount": map[string]any{"amount": "-12.50", "currency": "EUR"}, "booking_date": "2026-03-04", "provider": "enable_banking", "counted": true, "purged_at": "2026-05-01T08:00:00Z"},
 	})
 	if d.HasError() {
 		t.Fatalf("a purged match was rejected: %v", d)
@@ -57,6 +58,21 @@ func TestPurgedPaymentMatchDecodesNullTransaction(t *testing.T) {
 	}
 	if !o.Attributes()["transaction_id"].IsNull() || !o.Attributes()["transaction"].IsNull() {
 		t.Fatalf("a purged transaction must read as null: %v", o)
+	}
+	pe, ok := o.Attributes()["purged_evidence"].(types.Object)
+	if !ok || pe.IsNull() {
+		t.Fatalf("the purge snapshot was lost: %v", o.Attributes()["purged_evidence"])
+	}
+	for k, want := range map[string]string{"booking_date": "2026-03-04", "provider": "enable_banking", "purged_at": "2026-05-01T08:00:00Z"} {
+		if got := pe.Attributes()[k].String(); got != `"`+want+`"` {
+			t.Errorf("%s = %s, want %s", k, got, want)
+		}
+	}
+	if c, _ := pe.Attributes()["counted"].(types.Bool); !c.ValueBool() {
+		t.Error("counted was lost")
+	}
+	if a := pe.Attributes()["amount"].String(); !strings.Contains(a, `"-12.50"`) || !strings.Contains(a, "EUR") {
+		t.Errorf("the snapshot amount is not exact: %s", a)
 	}
 	if o.Attributes()["id"].IsNull() {
 		t.Fatal("the match identifier was lost")

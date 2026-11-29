@@ -74,9 +74,10 @@ Read-Only:
 
 Read-Only:
 
-- `bank_evidence_count` (Number) Of those, the ones matched to a bank transaction.
+- `bank_evidence_count` (Number) Of those, the ones matched to a bank transaction (including matches whose transaction was purged and that keep an evidence snapshot).
 - `derived_status` (String) The status derived from recorded evidence alone, ignoring any override.
 - `evidence_count` (Number) Payments counted as evidence, bank and manual.
+- `evidence_purged_at` (String) When the bank evidence was last purged for this occurrence (RFC 3339, UTC), or null when none was.
 - `grace_until` (String) The end of the creditor's grace period, or null.
 - `leeway` (String) not_recorded, unknown, none, period or deadline, or null.
 - `manual_evidence_count` (Number) Of those, the ones the person recorded by hand.
@@ -84,6 +85,7 @@ Read-Only:
 - `overpaid_amount` (Attributes) What was paid beyond the amount due. (see [below for nested schema](#nestedatt--items--payment--overpaid_amount))
 - `override` (Attributes) The person's status override, or null when there is none. (see [below for nested schema](#nestedatt--items--payment--override))
 - `paid_amount` (Attributes) The amount paid, in the currency of the occurrence. Evidence in another currency is not converted here: see unconverted_currencies. (see [below for nested schema](#nestedatt--items--payment--paid_amount))
+- `purged_evidence_count` (Number) How many of the bank evidence matches had their bank transaction purged; they still count as evidence.
 - `shortfall_amount` (Attributes) What is missing against a tolerance-accepted payment. (see [below for nested schema](#nestedatt--items--payment--shortfall_amount))
 - `status` (String) paid, partially_paid, upcoming, due, overdue, not_recorded or cancelled.
 - `timing` (String) upcoming, due, overdue or not_recorded, or null.
