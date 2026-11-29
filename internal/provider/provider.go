@@ -181,11 +181,14 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewManualPaymentResource, NewStatusOverrideResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
-	return append(resources, settingsGroupResources()...)
+	resources = append(resources, settingsGroupResources()...)
+	// Decision providers, tasks and consents (task TS3, ADR-0017).
+	resources = append(resources, decisionObjectResources()...)
+	return append(resources, NewDecisionConsentResource)
 }
 
 func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return append([]func() datasource.DataSource{
+	return append(append([]func() datasource.DataSource{
 		NewCategoryDataSource, NewLabelDataSource, NewBucketDataSource,
 		NewCategoriesDataSource, NewLabelsDataSource, NewBucketsDataSource,
 		NewObjectOrganisationDataSource, NewBucketMembersDataSource,
@@ -202,5 +205,7 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewManualPaymentDataSource, NewManualPaymentsDataSource, NewStatusOverrideDataSource,
 		// The read-only view of the deployment settings (task TS1, ADR-0016).
 		NewDeploymentSettingsDataSource,
-	}, reportDataSources()...)
+		// Decision consents (task TS3, ADR-0017); the provider and task data sources are added below.
+		NewDecisionConsentDataSource, NewDecisionConsentsDataSource,
+	}, decisionObjectDataSources()...), reportDataSources()...)
 }
