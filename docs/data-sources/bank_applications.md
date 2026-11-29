@@ -3,21 +3,22 @@
 page_title: "ledger_bank_applications Data Source - ledger"
 subcategory: ""
 description: |-
-  Lists the banking-data provider applications Ledger is configured with, with each one's mode, environment, account access and capabilities. Credentials are never shown, and Terraform cannot configure an application. Read only, and needs an API token with the connections:read grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state.
+  Lists the banking-data provider applications Ledger knows: those defined on the Ledger host (source = "config", read-only) and those stored through the API (source = "api", managed by ledger_bank_application), disabled ones included, with each one's mode, environment, account access, capabilities and apply state. Credentials are never shown: the private key is only reported as set, with its public-key fingerprint, and the application id (app_id) is not listed. Read only, and needs an API token with the connections:read grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state.
 ---
 
 # ledger_bank_applications (Data Source)
 
-Lists the banking-data provider applications Ledger is configured with, with each one's mode, environment, account access and capabilities. Credentials are never shown, and Terraform cannot configure an application. Read only, and needs an API token with the `connections:read` grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state.
+Lists the banking-data provider applications Ledger knows: those defined on the Ledger host (`source = "config"`, read-only) and those stored through the API (`source = "api"`, managed by `ledger_bank_application`), **disabled ones included**, with each one's mode, environment, account access, capabilities and apply state. Credentials are never shown: the private key is only reported as set, with its public-key fingerprint, and the application id (`app_id`) is not listed. Read only, and needs an API token with the `connections:read` grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state.
 
 ## Example Usage
 
 ```terraform
-# The provider applications Ledger is configured with (credentials are never shown).
+# Every application Ledger knows: those configured on the Ledger host (source "config", read-only) and those stored
+# through the API (source "api", managed by ledger_bank_application), disabled ones included. Credentials are never shown.
 data "ledger_bank_applications" "all" {}
 
 output "bank_applications" {
-  value = [for a in data.ledger_bank_applications.all.items : "${a.name}: mode ${a.mode}, ${a.environment}, access ${a.account_access}"]
+  value = [for a in data.ledger_bank_applications.all.items : "${a.name} (${a.source}${a.enabled ? "" : ", disabled"}): mode ${a.mode}, ${a.environment}, access ${a.account_access}"]
 }
 ```
 
@@ -34,11 +35,24 @@ output "bank_applications" {
 Read-Only:
 
 - `account_access` (String) `all` reaches every account the person consents to; `linked_only` (developer mode) only accounts linked to the application at the provider.
+- `apply_state` (String) `applied`, or `failed` when the application could not be built after the last write (see `apply_state_code`).
+- `apply_state_at` (String) When `apply_state` was last set (RFC 3339, UTC), or null.
+- `apply_state_code` (String) A stable error code when `apply_state` is `failed`, else null.
+- `base_url` (String) The application's own provider address, or null when it uses the shared `base_url` of `ledger_settings_banking` (always null for a configured application).
 - `capabilities` (Attributes) What the application can do. A number of zero means not known, never none. (see [below for nested schema](#nestedatt--items--capabilities))
+- `created_at` (String) When a stored application was created (RFC 3339, UTC); null for a configured one.
+- `enabled` (Boolean) Whether the application is in force. A disabled application is listed but refused for new connections; its connections show as disconnected.
 - `environment` (String) `production` or `sandbox`.
+- `id` (String) The Ledger identifier (a ULID) of a stored application; null for a configured one.
 - `mode` (String) The provider's own mode terminology, `app` or `developer`. It is neither production nor sandbox.
 - `name` (String) The operator's name for the application; connections record it.
-- `provider_name` (String) The banking-data provider, for example `enable_banking`.
+- `private_key_set` (Boolean) Whether Ledger holds the application's private key. The key itself is never returned.
+- `private_key_state` (String) `ok`, or `unreadable` when a stored key does not open with Ledger's key-encryption key; null when no key is stored through the API.
+- `provider_name` (String) The banking-data provider, for example `enablebanking`.
+- `public_key_sha256` (String) The SHA-256 of the public key (DER SubjectPublicKeyInfo), lower-case hex, to compare with the provider's Control Panel.
+- `source` (String) `config` for an application defined on the Ledger host (read-only: Ledger refuses a write with `setting_pinned`) or `api` for a stored one, which `ledger_bank_application` manages.
+- `updated_at` (String) When a stored application last changed (RFC 3339, UTC); null for a configured one.
+- `version` (Number) The optimistic-concurrency version of a stored application; null for a configured one.
 
 <a id="nestedatt--items--capabilities"></a>
 ### Nested Schema for `items.capabilities`
