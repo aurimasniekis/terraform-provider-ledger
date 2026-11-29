@@ -59,7 +59,7 @@ func newFakeDecisions() *fakeDecisions {
 	}
 	for _, task := range client.DecisionTaskNames {
 		f.defaults["decision-tasks/"+task] = map[string]any{"enabled": false, "provider": "", "model": "", "capability": "", "timeout": "30s",
-			"monthly_requests": 1000, "retries": 1, "auto_apply": false, "fields": []string{}, "fallback": []string{}}
+			"monthly_requests": 1000, "retries": 1, "auto_apply": false, "auto_apply_min_confidence": "0.90", "fields": []string{}, "fallback": []string{}}
 	}
 	for k := range f.defaults {
 		f.stored[k] = map[string]any{}
@@ -144,6 +144,9 @@ func (f *fakeDecisions) valid(o string, merged map[string]any) string {
 		if _, ok := f.keys["decision-providers/"+prov]; !ok {
 			return "the provider has no key"
 		}
+	}
+	if s, _ := merged["auto_apply_min_confidence"].(string); !regexp.MustCompile(`^(0\.[0-9]{1,6}|1(\.0{1,6})?)$`).MatchString(s) {
+		return "validation_failed: decisions.tasks.<task>.auto_apply_min_confidence"
 	}
 	if merged["auto_apply"] == true && o != "decision-tasks/categorisation" {
 		return "auto_apply is for categorisation only"
@@ -517,6 +520,12 @@ func TestDecisionTaskRulesFromLedgerSurface(t *testing.T) {
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  timeout = \"soon\"\n}\n", ExpectError: regexp.MustCompile(`Invalid duration`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply = true\n}\n", ExpectError: regexp.MustCompile(`categorisation only`)},
 			// Ledger refuses a fields entry with leading or trailing whitespace; so does the provider, before any request.
+			// The floor is an exact decimal string in (0, 1] with up to 6 decimals; 0, 1.5, an empty, long or padded string are refused at plan time.
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"1.5\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0.1234567\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \" 0.9\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  fields = [\"amount\", \" description\"]\n}\n", ExpectError: regexp.MustCompile(`(?s)must\s+not\s+have\s+leading\s+or\s+trailing\s+whitespace`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  fields = [\"amount \"]\n}\n", ExpectError: regexp.MustCompile(`(?s)must\s+not\s+have\s+leading\s+or\s+trailing\s+whitespace`)},
 		},
@@ -727,4 +736,40 @@ func TestDecisionConsentWarnsWhileRevoked(t *testing.T) {
 	if len(resp.Diagnostics) != 0 {
 		t.Fatalf("an active consent must not warn: %v", resp.Diagnostics)
 	}
+}
+
+// auto_apply_min_confidence is an exact decimal string. Writing it sends the string as written (never a number), a
+// value written another way is not rewritten, leaving it out sends nothing and the data source shows Ledger's default.
+func TestDecisionTaskAutoApplyMinConfidence(t *testing.T) {
+	f, factories := newFakeDecisionsProvider(t)
+	cfg := func(extra string) string {
+		return "resource \"ledger_decision_task\" \"c\" {\n  name = \"categorisation\"\n" + extra + "}\n" +
+			"data \"ledger_decision_task\" \"c\" {\n  name = \"categorisation\"\n  depends_on = [ledger_decision_task.c]\n}\n"
+	}
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: cfg("  auto_apply = true\n"), Check: tfresource.ComposeAggregateTestCheckFunc(
+				tfresource.TestCheckNoResourceAttr("ledger_decision_task.c", "auto_apply_min_confidence"),
+				tfresource.TestCheckResourceAttr("data.ledger_decision_task.c", "auto_apply_min_confidence", "0.90"),
+			)},
+			{Config: cfg("  auto_apply = true\n  auto_apply_min_confidence = \"0.85\"\n"), Check: tfresource.ComposeAggregateTestCheckFunc(
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "auto_apply_min_confidence", "0.85"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "sources.auto_apply_min_confidence", "api"),
+				tfresource.TestCheckResourceAttr("data.ledger_decision_task.c", "auto_apply_min_confidence", "0.85"),
+				func(*terraform.State) error {
+					f.mu.Lock()
+					defer f.mu.Unlock()
+					for _, p := range f.patches {
+						if strings.Contains(p, "\"auto_apply_min_confidence\":\"0.85\"") {
+							return nil
+						}
+					}
+					return fmt.Errorf("no patch sent the floor as the string 0.85: %v", f.patches)
+				},
+			)},
+			{Config: cfg("  auto_apply = true\n  auto_apply_min_confidence = \"1\"\n"), Check: tfresource.TestCheckResourceAttr("ledger_decision_task.c", "auto_apply_min_confidence", "1")},
+			{ResourceName: "ledger_decision_task.c", ImportState: true, ImportStateId: "categorisation", ImportStateVerify: true},
+		},
+	})
 }

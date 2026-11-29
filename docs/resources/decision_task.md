@@ -34,6 +34,10 @@ resource "ledger_decision_task" "categorisation" {
   model             = "example/model-name"
   fields            = ["description", "amount", "merchant_name"]
   monthly_requests  = 2000
+  auto_apply        = true
+
+  # An exact decimal string above 0 and at most 1 (up to 6 decimals), never a number. Ledger default: "0.90".
+  auto_apply_min_confidence = "0.90"
 }
 ```
 
@@ -47,6 +51,7 @@ resource "ledger_decision_task" "categorisation" {
 ### Optional
 
 - `auto_apply` (Boolean) Mark suggestions for automatic application instead of review. Allowed for the categorisation task only. Configuration key `auto_apply` of the group. *Sensitive write*: needs the root token of the root account (API token).
+- `auto_apply_min_confidence` (String) The minimum confidence for automatic application (default `0.90` when not set): an exact decimal string above 0 and at most 1 with up to 6 decimals, such as `0.85`. With `auto_apply` on, a suggestion is applied automatically only when it has a choice and its confidence is at least this floor; otherwise it waits for review. It is a string (quote it: Terraform would turn an unquoted number into text through a float), compared exactly by Ledger. Leaving it out keeps Ledger's value (the default unless configured elsewhere); the `ledger_decision_task` data source shows the effective value. It has no effect for tasks that do not allow `auto_apply`. Configuration key `auto_apply_min_confidence` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `capability` (String) The capability the task needs. Empty means the task's own; any other value than the task's is refused. Configuration key `capability` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `decision_provider` (String) The decision provider of the task. Required when the task is enabled. Configuration key `provider` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `enabled` (Boolean) Ask the provider for suggestions for this task. Configuration key `enabled` of the group. *Sensitive write*: needs the root token of the root account (API token).
