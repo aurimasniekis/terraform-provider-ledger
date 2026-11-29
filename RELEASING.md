@@ -7,6 +7,8 @@ Releases are cut by pushing a version tag. `.github/workflows/release.yml` then 
 - Repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE` (the key already registered for the Terraform Registry namespace). Never print or commit them.
 - `make check` passes on the commit to be tagged. CI also runs `make release-check release-snapshot` and `make release-targets-check`.
 
+The release history is in [CHANGELOG.md](CHANGELOG.md) (Keep a Changelog, SemVer): before tagging, move the `Unreleased` entries under the new version with its date and update the compare links. Provider version reporting comes from `main.version`, which GoReleaser sets from the tag without the leading `v` (tag `v0.1.0` reports `0.1.0`); a plain build reports `dev`. The release workflow has no `workflow_dispatch` trigger, so it cannot be rehearsed on GitHub: rehearse locally (step 1) and through the CI job that runs the same targets. Rehearsals never sign or publish.
+
 ## Steps
 
 1. Check locally, without secrets or network publication: `make release-check`, `make release-snapshot` (output in `dist/`, which is git-ignored) and then `make release-targets-check`.
