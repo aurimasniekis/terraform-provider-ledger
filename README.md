@@ -65,7 +65,7 @@ provider_installation {
 }
 ```
 
-A release binary is named `terraform-provider-ledger_vX.Y.Z`; Terraform expects the name `terraform-provider-ledger`, so rename it.
+A release binary keeps its versioned name (`terraform-provider-ledger_vX.Y.Z`); the development override finds it there, so renaming it is optional.
 
 ## Configuration
 
@@ -95,7 +95,7 @@ export LEDGER_TOKEN_FILE=/run/secrets/ledger-token   # a file holding only the t
 - The provider sends the token only to the configured host and does not follow redirects.
 - The token is an API token, which acts within its owner's current role and grants: it must hold the grants for the objects you
   manage (for example `commitments:write`, `organisation:write`). Creating the first user and its **root token** is done on
-  the Ledger host with `ledger token create --create administrator --root`. Some operations (creating or promoting
+  the Ledger host with `ledger serve` stopped: `ledger token create --create administrator --root admin` (the last argument is the username). Some operations (creating or promoting
   administrators, setting passwords, creating API tokens) need the root token.
 
 > **Debugging warning:** setting `TF_LOG_SDK_PROTO_DATA_DIR` makes terraform-plugin-go write the raw provider
@@ -144,7 +144,7 @@ Some parts of Ledger are deliberately **not** managed declaratively (the full ta
 [ADR-0005](docs/decisions/0005-coverage-inventory.md)):
 
 - **Bank facts:** accounts, balances and transactions (and their match annotations) are supplied by the bank provider and kept
-  apart from your corrections. Never declared; balances and account identifiers are not read at all.
+  apart from your corrections. Never declared; balances, account numbers and identifier hints are not read at all.
 - **Bank consent:** connecting, completing, reconnecting, refreshing and disconnecting a bank connection needs you at the
   bank's own page. Terraform must not script consent. Connections can be read through data sources.
 - **Sessions and credentials:** sign-in, sign-out, sessions, your own password change, two-factor enrolment and recovery codes.
