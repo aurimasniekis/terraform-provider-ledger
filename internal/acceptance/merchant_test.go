@@ -44,12 +44,9 @@ resource "ledger_category" "groceries" {
   name = "Groceries"
 }
 
-# Destroy the label before the merchant: removing a person's label from a merchant leaves a "removed" record that keeps
-# the merchant in use (409 merchant_in_use) until the label itself is deleted, and without this edge Terraform destroys
-# the merchant and the label in parallel.
+# No ordering edge: destroying the label assignment leaves a removal record, which does not block deleting the merchant.
 resource "ledger_label" "reviewed" {
-  name       = "Reviewed"
-  depends_on = [ledger_merchant.shop]
+  name = "Reviewed"
 }
 
 resource "ledger_category_assignment" "shop" {

@@ -63,7 +63,8 @@ func (r *merchantResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					"A name that another merchant already has as an alias is refused (`merchant_alias_taken`): merge the two in Ledger instead."},
 			"archived": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false),
 				MarkdownDescription: "Whether the merchant is archived. An archived merchant keeps its aliases and every assignment, and takes nothing new by identifier. " +
-					"Archive instead of destroying when anything refers to it. Defaults to `false`."},
+					"Archive instead of destroying when anything refers to it. " +
+					"Labels removed from a merchant (including by destroying a `ledger_label_assignment`) do not block destroying it (Ledger with the label-removal fix; earlier builds refuse with `merchant_in_use` until the label is deleted); active label or category assignments, an explicit no-category choice (destroy `ledger_category_assignment` to clear it), decisions and merged merchants still do. Defaults to `false`."},
 			"merged_into": schema.StringAttribute{Computed: true, MarkdownDescription: "The identifier of the merchant this one was merged into (in Ledger), or null. A merged merchant is archived and cannot be unarchived."},
 			"version":     schema.Int64Attribute{Computed: true, MarkdownDescription: "The optimistic-concurrency version. Changes are sent against the version Terraform last read; a stale one fails instead of overwriting."},
 			"archived_at": schema.StringAttribute{Computed: true, MarkdownDescription: "When it was archived (RFC 3339, UTC), or null."},
@@ -218,7 +219,7 @@ func (r *merchantResource) Delete(ctx context.Context, req resource.DeleteReques
 				"Remove it from the Terraform configuration with terraform state rm instead.")
 	case client.HasCode(err, client.CodeMerchantInUse):
 		resp.Diagnostics.AddError("The merchant is still in use",
-			err.Error()+" Decisions, assignments or merged merchants refer to it. Archive it instead (archived = true) to keep history.")
+			err.Error()+" Decisions, active label or category assignments, an explicit no-category choice or merged merchants refer to it (labels the person removed no longer count on Ledger builds with the fix). Archive it instead (archived = true) to keep history.")
 	case client.IsVersionConflict(err):
 		resp.Diagnostics.AddError("Deleting the merchant failed", versionConflictDetail(err))
 	default:
