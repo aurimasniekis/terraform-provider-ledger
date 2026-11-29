@@ -3,12 +3,12 @@
 page_title: "ledger_api_token Data Source - ledger"
 subcategory: ""
 description: |-
-  Reads the metadata of one API token by identifier. Metadata only: Ledger never serves a token's secret again, and these data sources have no secret attribute. Reading token metadata needs an API token with the tokens:read grant; revoking needs tokens:write. Creating a token needs the root token of the root account (the first user, normally created with ledger token create --create administrator --root on the Ledger host): Ledger refuses POST /auth/tokens for any other API token with 403 forbidden. Revoking a root token needs the root token too (root_token_required).
+  Reads the metadata of one API token by identifier. Metadata only: Ledger never serves a token's secret again, and these data sources have no secret attribute. Reading token metadata needs an API token with the tokens:read grant; revoking needs tokens:write. Creating a token needs the root token of the root account (the first user, normally created on the Ledger host with ledger token create --create administrator --root admin, with ledger serve stopped): Ledger refuses POST /auth/tokens for any other API token with 403 forbidden. Revoking a root token needs the root token too (root_token_required).
 ---
 
 # ledger_api_token (Data Source)
 
-Reads the metadata of one API token by identifier. **Metadata only**: Ledger never serves a token's secret again, and these data sources have no secret attribute. Reading token metadata needs an API token with the `tokens:read` grant; revoking needs `tokens:write`. **Creating a token needs the root token of the root account** (the first user, normally created with `ledger token create --create administrator --root` on the Ledger host): Ledger refuses `POST /auth/tokens` for any other API token with 403 `forbidden`. Revoking a root token needs the root token too (`root_token_required`).
+Reads the metadata of one API token by identifier. **Metadata only**: Ledger never serves a token's secret again, and these data sources have no secret attribute. Reading token metadata needs an API token with the `tokens:read` grant; revoking needs `tokens:write`. **Creating a token needs the root token of the root account** (the first user, normally created on the Ledger host with `ledger token create --create administrator --root admin`, with `ledger serve` stopped): Ledger refuses `POST /auth/tokens` for any other API token with 403 `forbidden`. Revoking a root token needs the root token too (`root_token_required`).
 
 ## Example Usage
 
