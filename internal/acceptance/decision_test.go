@@ -2,7 +2,9 @@ package acceptance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"testing"
 
@@ -20,8 +22,8 @@ const accDecisionKey = "acceptance-decision-api-key"
 // token: a write-only provider key (set, never in state), an enabled task validated by Ledger, a consent granted with an
 // attestation-free statement, import of all three, the data sources, and destroy (reset, reset, revoke).
 func TestDecisionResources(t *testing.T) {
-	_, c := userFixture(t)
-	const base = `
+	s, c := userFixture(t)
+	const head = `
 resource "ledger_decision_provider" "openai" {
   name               = "openai"
   api_key_wo         = "` + accDecisionKey + `"
@@ -37,7 +39,8 @@ resource "ledger_decision_task" "categorisation" {
   fields            = ["description", "amount", "candidate_names"]
   monthly_requests  = 500
 }
-
+`
+	const consent = `
 resource "ledger_decision_consent" "openai_categorisation" {
   depends_on        = [ledger_decision_task.categorisation]
   decision_provider = "openai"
@@ -46,6 +49,7 @@ resource "ledger_decision_consent" "openai_categorisation" {
   fields            = ["description", "amount", "candidate_names"]
 }
 `
+	const base = head + consent
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -69,6 +73,14 @@ resource "ledger_decision_task" "categorisation" {
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "sources.model", "api"),
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "monthly_requests", "500"),
 				resource.TestCheckResourceAttrSet("ledger_decision_task.categorisation", "apply_state"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.#", "3"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.0", "description"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.1", "amount"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.2", "candidate_names"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields_by_route.#", "1"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields_by_route.0.route", "openai:acceptance-model"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields_by_route.0.fields.#", "3"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields_by_route.0.fields.2", "candidate_names"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "state", "active"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "attestations.#", "0"),
 				resource.TestCheckResourceAttr("ledger_decision_consent.openai_categorisation", "fields.#", "3"),
@@ -98,10 +110,36 @@ data "ledger_decision_consent" "one" { id = ledger_decision_consent.openai_categ
 `, Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("data.ledger_decision_provider.openai", "api_key_set", "true"),
 				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "model", "acceptance-model"),
+				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields.#", "3"),
+				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields.1", "amount"),
+				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields_by_route.0.route", "openai:acceptance-model"),
+				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields_by_route.0.fields.0", "description"),
 				resource.TestCheckResourceAttr("data.ledger_decision_consents.active", "consents.#", "1"),
 				resource.TestCheckResourceAttr("data.ledger_decision_consent.one", "state", "active"),
 				noAccSecret(accDecisionKey),
 			)},
+			// Revoking a consent is a sensitive write: destroying it with a token that is not the root token fails with
+			// root_token_required and the consent stays active. The root token is restored for the final destroy.
+			{PreConfig: func() {
+				code, body := postJSON(t, s, "/api/v1/auth/tokens", s.Token.Reveal(), map[string]any{"name": "integrations-only", "grants": []string{"integrations:read", "integrations:write"}})
+				if code != http.StatusCreated {
+					t.Fatalf("creating a limited token: HTTP %d", code)
+				}
+				var created struct {
+					Secret string `json:"secret"`
+				}
+				if err := json.Unmarshal(body, &created); err != nil || created.Secret == "" {
+					t.Fatal("the limited token answer carries no secret")
+				}
+				t.Setenv("LEDGER_TOKEN", created.Secret)
+			}, Config: head, ExpectError: regexp.MustCompile(`(?s)Revoking the consent failed.*root_token_required`)},
+			{PreConfig: func() {
+				t.Setenv("LEDGER_TOKEN", s.Token.Reveal())
+				consents, err := c.ListDecisionConsents(context.Background(), "openai", "categorisation", "active")
+				if err != nil || len(consents) != 1 || consents[0].State != "active" {
+					t.Fatalf("the consent must stay active after the refused destroy: %+v, %v", consents, err)
+				}
+			}, Config: base, PlanOnly: true},
 		},
 	})
 

@@ -25,6 +25,7 @@ func mNum(attr, key, desc string, sensitive bool) settingsMember {
 func mList(attr, key, desc string, sensitive bool) settingsMember {
 	return settingsMember{attr: attr, key: key, kind: skList, desc: desc, sensitive: sensitive}
 }
+func noPaddingList(m settingsMember) settingsMember { m.noPadding = true; return m }
 func mEnum(attr, key, desc string, sensitive bool, values ...string) settingsMember {
 	return settingsMember{attr: attr, key: key, kind: skString, desc: desc, sensitive: sensitive, oneOf: values}
 }
@@ -182,7 +183,7 @@ var decisionSpecs = []settingsSpec{
 		secrets: []settingsSecret{{name: "api_key", desc: "The API key of the provider, sent only to that provider."}},
 	},
 	{
-		object: "decision_task", grant: "integrations", names: client.DecisionTaskNames,
+		object: "decision_task", grant: "integrations", names: client.DecisionTaskNames, effective: true,
 		desc: "The settings of one **decision task**: what Ledger may ask a provider for (categorisation, label suggestions, alerts text, payment matching). " +
 			"Everything is off by default; an enabled task needs a provider, a model and the provider's key, and nothing is sent until a consent for the provider and purpose is recorded (see `ledger_decision_consent`). " +
 			"Ledger validates the whole configuration with the ADR-0060 rules (for example `auto_apply` is for categorisation only, and iban, account_number, counterparty_name and balance are never allowed in `fields`). " +
@@ -196,7 +197,7 @@ var decisionSpecs = []settingsSpec{
 			mNum("monthly_requests", "monthly_requests", "The most requests per calendar month (UTC), every attempt counted (1 to 1000000).", true),
 			mNum("retries", "retries", "Retries of a request the provider refused before generating anything (0 to 2).", true),
 			mFlag("auto_apply", "auto_apply", "Mark suggestions for automatic application instead of review. Allowed for the categorisation task only.", true),
-			mList("fields", "fields", "The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default.", true),
+			noPaddingList(mList("fields", "fields", "The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default; see `effective_fields` for what is sent. An entry must not have leading or trailing whitespace.", true)),
 			mList("fallback", "fallback", "Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key.", true),
 		},
 	},

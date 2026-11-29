@@ -51,7 +51,7 @@ resource "ledger_decision_task" "categorisation" {
 - `decision_provider` (String) The decision provider of the task. Required when the task is enabled. Configuration key `provider` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `enabled` (Boolean) Ask the provider for suggestions for this task. Configuration key `enabled` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `fallback` (List of String) Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key. Configuration key `fallback` of the group. *Sensitive write*: needs the root token of the root account (API token).
-- `fields` (List of String) The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default. Configuration key `fields` of the group. *Sensitive write*: needs the root token of the root account (API token).
+- `fields` (List of String) The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default; see `effective_fields` for what is sent. An entry must not have leading or trailing whitespace. Configuration key `fields` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `model` (String) The model identifier at the provider. Required when the task is enabled. Configuration key `model` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `monthly_requests` (Number) The most requests per calendar month (UTC), every attempt counted (1 to 1000000). Configuration key `monthly_requests` of the group. *Sensitive write*: needs the root token of the root account (API token).
 - `retries` (Number) Retries of a request the provider refused before generating anything (0 to 2). Configuration key `retries` of the group. *Sensitive write*: needs the root token of the root account (API token).
@@ -62,11 +62,21 @@ resource "ledger_decision_task" "categorisation" {
 - `apply_state` (String) Whether Ledger's component for this group runs with the stored values: `applied`, `failed` (the write is stored but the component could not be rebuilt; see `apply_state_code`) or `restart_required` (stored and valid, but applied only at the next start of Ledger).
 - `apply_state_at` (String) When `apply_state` was last set, or null.
 - `apply_state_code` (String) A stable error code when `apply_state` is `failed` (for example `secret_unreadable`), else null. Never a value.
+- `effective_fields` (List of String) Read-only. The exact fields that would be sent on the task's main route, which is what Ledger sends: the explicit `fields` or the provider's defaults for the task, without duplicates. Computed by Ledger on every read, never stored; empty when no fields are set and no provider is chosen.
+- `effective_fields_by_route` (List of Object) Read-only. The fields each route would send, as Ledger shapes it: the main route first, then each fallback in order (a fallback sends its provider's defaults for the task). Each entry has `route` (`provider:model`) and `fields`. Empty when no provider is chosen. (see [below for nested schema](#nestedatt--effective_fields_by_route))
 - `id` (String) The name of the object, the same as `name`.
 - `pinned` (List of String) The members that a configuration layer sets. Ledger refuses to write them (`setting_pinned`).
 - `sources` (Map of String) For every member, where its effective value comes from: `default`, `api` (stored through the Management API, as this resource does), `captured` (the reporting zone captured at the first start), or the configuration layer that pins it (`flag`, `environment`, `dotenv`, `yaml`, `file`).
 - `updated_at` (String) When the group was last written (RFC 3339, UTC), or null while nothing is stored.
 - `version` (Number) The version of the group. Every stored change raises it; a change is sent against the version Terraform last read.
+
+<a id="nestedatt--effective_fields_by_route"></a>
+### Nested Schema for `effective_fields_by_route`
+
+Read-Only:
+
+- `fields` (List of String)
+- `route` (String)
 
 ## Import
 
