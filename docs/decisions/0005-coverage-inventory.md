@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`99a3d6a77a077a28642938339d1af04c00882d56`** (API 1.0.0, **169 operations on 121 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to this commit, which descends from `ee39ebf`, ADR-0019). The pin moves only by a reviewed
+`120a12b508815d8dc58947dd0fbc14362e3b89ef`** (API 1.0.0, **170 operations on 122 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (the move from `99a3d6a`, ADR-0017 addendum, added `GET /payment-matching/runs/latest`; TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to this commit, which descends from `ee39ebf`, ADR-0019). The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -136,7 +136,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `99a3d6a77a077a28642938339d1af04c00882d56`: **169 operations on 121 paths**. One row per
+Derived against go-ledger `work` at `120a12b508815d8dc58947dd0fbc14362e3b89ef`: **170 operations on 122 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -220,6 +220,7 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /bank-connections/{id}/disconnect` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
 | `POST /mcp` | Model Context Protocol endpoint, not a configuration object | exception |
 | `POST /payment-matching/runs` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
+| `GET /payment-matching/runs/latest` | the outcome of the latest imperative matching run (see `POST /payment-matching/runs`): a changing record of an action, not configuration; no data source | exception |
 | `GET /merchants/sources` | data source `ledger_merchant_sources` (provider vocabulary of merchant sources, read-only) | done (F5, ADR-0012) |
 | `GET /transactions/{id}/merchant` | bank fact: the merchant annotation of a bank transaction; read through the merchant data sources of ADR-0007 where it matters | exception |
 | `PUT /transactions/{id}/merchant/review` | review decision over a bank transaction: the API has no transaction list or search endpoint, so a configuration cannot find the operand | exception |

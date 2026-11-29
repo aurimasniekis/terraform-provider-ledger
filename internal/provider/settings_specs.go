@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"regexp"
+
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
@@ -24,6 +26,11 @@ func mNum(attr, key, desc string, sensitive bool) settingsMember {
 }
 func mList(attr, key, desc string, sensitive bool) settingsMember {
 	return settingsMember{attr: attr, key: key, kind: skList, desc: desc, sensitive: sensitive}
+}
+
+// mDecimal is a string member that holds an exact decimal: it is never a number type, so no float rounds it.
+func mDecimal(attr, key, desc string, sensitive bool, pattern, msg string) settingsMember {
+	return settingsMember{attr: attr, key: key, kind: skString, desc: desc, sensitive: sensitive, pattern: regexp.MustCompile(pattern), patternMsg: msg}
 }
 func noPaddingList(m settingsMember) settingsMember { m.noPadding = true; return m }
 func mEnum(attr, key, desc string, sensitive bool, values ...string) settingsMember {
@@ -197,6 +204,12 @@ var decisionSpecs = []settingsSpec{
 			mNum("monthly_requests", "monthly_requests", "The most requests per calendar month (UTC), every attempt counted (1 to 1000000).", true),
 			mNum("retries", "retries", "Retries of a request the provider refused before generating anything (0 to 2).", true),
 			mFlag("auto_apply", "auto_apply", "Mark suggestions for automatic application instead of review. Allowed for the categorisation task only.", true),
+			mDecimal("auto_apply_min_confidence", "auto_apply_min_confidence",
+				"The minimum confidence for automatic application (default `0.90` when not set): an exact decimal string above 0 and at most 1 with up to 6 decimals, such as `0.85`. "+
+					"With `auto_apply` on, a suggestion is applied automatically only when it has a choice and its confidence is at least this floor; otherwise it waits for review. "+
+					"It is a string (quote it: Terraform would turn an unquoted number into text through a float), compared exactly by Ledger. Leaving it out keeps Ledger's value (the default unless configured elsewhere); the `ledger_decision_task` data source shows the effective value. "+
+					"It has no effect for tasks that do not allow `auto_apply`.",
+				true, `^(0\.([1-9][0-9]{0,5}|0[1-9][0-9]{0,4}|00[1-9][0-9]{0,3}|0{3}[1-9][0-9]{0,2}|0{4}[1-9][0-9]?|0{5}[1-9])|1(\.0{1,6})?)$`, "must be an exact decimal above 0 and at most 1 with up to 6 decimals, such as \"0.90\" (a string, not a number)"),
 			noPaddingList(mList("fields", "fields", "The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default; see `effective_fields` for what is sent. An entry must not have leading or trailing whitespace.", true)),
 			mList("fallback", "fallback", "Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key.", true),
 		},

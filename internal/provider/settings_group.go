@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -52,6 +53,10 @@ type settingsMember struct {
 	sensitive bool // a write needs the root token (API token) or a recent sign-in (session): ADR-0066 point 19
 	// noPadding refuses a list entry with leading or trailing white space, as Ledger does (ADR-0017 point 9).
 	noPadding bool
+	// pattern, when set, is a plan-time check of a string member that mirrors Ledger's own validation; patternMsg says
+	// what is expected.
+	pattern    *regexp.Regexp
+	patternMsg string
 }
 
 // settingsSecret is a write-only secret member. Terraform gets <name>_wo, <name>_wo_version and the read-only
@@ -324,6 +329,9 @@ func memberAttribute(m settingsMember) schema.Attribute {
 	}
 	if m.kind == skDuration {
 		a.Validators = []validator.String{durationValidator{}}
+	}
+	if m.pattern != nil {
+		a.Validators = append(a.Validators, stringvalidator.RegexMatches(m.pattern, m.patternMsg))
 	}
 	return a
 }

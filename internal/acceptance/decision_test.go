@@ -38,6 +38,9 @@ resource "ledger_decision_task" "categorisation" {
   model             = "acceptance-model"
   fields            = ["description", "amount", "candidate_names"]
   monthly_requests  = 500
+  auto_apply        = true
+
+  auto_apply_min_confidence = "0.85"
 }
 `
 	const consent = `
@@ -72,6 +75,8 @@ resource "ledger_decision_task" "categorisation" {
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "enabled", "true"),
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "sources.model", "api"),
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "monthly_requests", "500"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "auto_apply_min_confidence", "0.85"),
+				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "sources.auto_apply_min_confidence", "api"),
 				resource.TestCheckResourceAttrSet("ledger_decision_task.categorisation", "apply_state"),
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.#", "3"),
 				resource.TestCheckResourceAttr("ledger_decision_task.categorisation", "effective_fields.0", "description"),
@@ -110,6 +115,7 @@ data "ledger_decision_consent" "one" { id = ledger_decision_consent.openai_categ
 `, Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("data.ledger_decision_provider.openai", "api_key_set", "true"),
 				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "model", "acceptance-model"),
+				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "auto_apply_min_confidence", "0.85"),
 				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields.#", "3"),
 				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields.1", "amount"),
 				resource.TestCheckResourceAttr("data.ledger_decision_task.categorisation", "effective_fields_by_route.0.route", "openai:acceptance-model"),
