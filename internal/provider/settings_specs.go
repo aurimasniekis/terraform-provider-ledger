@@ -1,6 +1,10 @@
 package provider
 
-import "github.com/hashicorp/terraform-plugin-framework/resource"
+import (
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+
+	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
+)
 
 // The settings groups of go-ledger ADR-0066 that this provider manages (ADR-0016 of this repository). The member names
 // are the API's (the key); Terraform attribute names replace each dot with an underscore. Decision providers and tasks,
@@ -159,6 +163,48 @@ var settingsSpecs = []settingsSpec{
 func settingsGroupResources() []func() resource.Resource {
 	out := make([]func() resource.Resource, 0, len(settingsSpecs))
 	for _, s := range settingsSpecs {
+		out = append(out, newSettingsGroupResource(s))
+	}
+	return out
+}
+
+// The decision providers and tasks (ADR-0017 of this repository; go-ledger ADR-0060 and ADR-0066). Every member of both
+// is a sensitive write (ADR-0066 point 19): the root token of the root account is needed.
+var decisionSpecs = []settingsSpec{
+	{
+		object: "decision_provider", grant: "integrations", names: client.DecisionProviderNames,
+		desc: "The settings of one **decision provider**: a remote model service that Ledger may ask for suggestions (an optional adapter, ADR-0060 of go-ledger). " +
+			"A provider is never contacted until a decision task uses it **and** a consent for that provider and purpose is recorded (see `ledger_decision_consent`). " +
+			"The API key is write-only: use `api_key_wo` and `api_key_wo_version`; it is sealed by Ledger with its key-encryption key and never returned.",
+		members: []settingsMember{
+			mList("allowed_upstreams", "allowed_upstreams", "OpenRouter only: the upstream providers OpenRouter may forward to. Empty means no task may use OpenRouter.", true),
+		},
+		secrets: []settingsSecret{{name: "api_key", desc: "The API key of the provider, sent only to that provider."}},
+	},
+	{
+		object: "decision_task", grant: "integrations", names: client.DecisionTaskNames,
+		desc: "The settings of one **decision task**: what Ledger may ask a provider for (categorisation, label suggestions, alerts text, payment matching). " +
+			"Everything is off by default; an enabled task needs a provider, a model and the provider's key, and nothing is sent until a consent for the provider and purpose is recorded (see `ledger_decision_consent`). " +
+			"Ledger validates the whole configuration with the ADR-0060 rules (for example `auto_apply` is for categorisation only, and iban, account_number, counterparty_name and balance are never allowed in `fields`). " +
+			"A model suggestion is never a bank fact, an assignment, a match or a payment.",
+		members: []settingsMember{
+			mFlag("enabled", "enabled", "Ask the provider for suggestions for this task.", true),
+			mEnum("decision_provider", "provider", "The decision provider of the task. Required when the task is enabled.", true, client.DecisionProviderNames...),
+			mText("model", "model", "The model identifier at the provider. Required when the task is enabled.", true),
+			mEnum("capability", "capability", "The capability the task needs. Empty means the task's own; any other value than the task's is refused.", true, "decide", "generate"),
+			mDur("timeout", "timeout", "The time limit for one run on one provider, retries included (1s to 2m).", true),
+			mNum("monthly_requests", "monthly_requests", "The most requests per calendar month (UTC), every attempt counted (1 to 1000000).", true),
+			mNum("retries", "retries", "Retries of a request the provider refused before generating anything (0 to 2).", true),
+			mFlag("auto_apply", "auto_apply", "Mark suggestions for automatic application instead of review. Allowed for the categorisation task only.", true),
+			mList("fields", "fields", "The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default.", true),
+			mList("fallback", "fallback", "Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key.", true),
+		},
+	},
+}
+
+func decisionObjectResources() []func() resource.Resource {
+	out := make([]func() resource.Resource, 0, len(decisionSpecs))
+	for _, s := range decisionSpecs {
 		out = append(out, newSettingsGroupResource(s))
 	}
 	return out

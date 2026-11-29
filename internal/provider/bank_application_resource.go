@@ -32,7 +32,7 @@ var (
 
 var bankApplicationNameRegexp = regexp.MustCompile("^[a-z0-9_-]{1,64}$")
 
-// bankApplicationResource manages an Enable Banking application that Ledger stores (go-ledger ADR-0066 S7, ADR-0017 of
+// bankApplicationResource manages an Enable Banking application that Ledger stores (go-ledger ADR-0066 S7, ADR-0018 of
 // this provider). It is addressed by name; the private key is write-only.
 type bankApplicationResource struct{ client *client.Client }
 

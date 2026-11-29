@@ -1,4 +1,4 @@
-# ADR-0017: The bank application resource
+# ADR-0018: The bank application resource
 
 Status: Accepted (2026-11-29)
 

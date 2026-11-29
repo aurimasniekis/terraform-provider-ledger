@@ -12,7 +12,7 @@ Ledger generates itself, a documented state exception).
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
 `ee39ebfb46b7a3bd887322f406ce09305060c163`** (API 1.0.0, **161 operations on 116 paths**; the count is of the OpenAPI document,
 `internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is commit
-`ee39ebfb46b7a3bd887322f406ce09305060c163` (TS2 moved it there from `86edd2a9107f135f009bd1ffa65487e04e6239b2`, see ADR-0017), the same commit, which serves the same 161 operations on 116 paths (the four bank application operations of go-ledger S7 are the difference). The pin moves only by a reviewed
+`ee39ebfb46b7a3bd887322f406ce09305060c163` (TS1 first moved it to `86edd2a`, TS3 moved it on to this commit, see ADR-0017; TS2 relies on it, ADR-0018), which serves 161 operations on 116 paths (the four bank application operations of go-ledger S7 are the difference from `86edd2a`). The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -46,10 +46,10 @@ The B1 group below (settings, rules, provider and model settings, authentication
 operations) is **being designed in go-ledger, ADR-0066 (PR #163)**. It is a sequencing dependency on that API work and is **not
 descoped**: when its endpoints land in the OpenAPI document, the provider resources follow and this inventory is re-derived.
 
-| Provider and model settings (optional TypeSafe and LLM suggestion adapters, consent record) | Declarative resources wanted: `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent` (go-ledger ADR-0066: `/decision-providers`, `/decision-tasks`, `/decision-consents`, served since S8 and S9). `api_key` is write-only. Enabling the TypeSafe adapter needs the operator's recorded acceptance and the documented field list. | follow-up TS3 |
+| Provider and model settings (optional TypeSafe and LLM suggestion adapters, consent record) | Declarative resources wanted: `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent` (go-ledger ADR-0066: `/decision-providers`, `/decision-tasks`, `/decision-consents`, served since S8 and S9). `api_key` is write-only. Enabling the TypeSafe adapter needs the operator's recorded acceptance and the documented field list. | done (TS3, ADR-0017) |
 | Application and planning settings (reporting time zone, freshness thresholds, rate settings, merchant enrichment) | `ledger_settings_reporting` (with `reclassify`), `ledger_settings_banking`, `ledger_settings_rates`, `ledger_settings_merchant_enrichment` (`api_key_wo`), one resource per settings group (`/settings/{group}`, ADR-0016). The deployment settings (listeners, database, timeouts, secret-file keys, KEK) stay configuration-only with a read-only API view, and the tuning limits (matching windows, outbox, refresh budget) stay constants in code: both decisions of the operator, 2026-11-22. The view is the data source `ledger_deployment_settings`. | done (TS1, ADR-0016) |
 | Authentication options (`auth.require_2fa`, sign-in limits, OIDC provider configuration) | `ledger_settings_auth` and `ledger_settings_oidc` (`client_secret_wo`, write-only) (ADR-0016). | done (TS1, ADR-0016) |
-| Bank integration settings (provider applications, Enable Banking app and developer mode, credentials) | `ledger_bank_application` (name-addressed, `private_key_wo` with `private_key_wo_version`, `public_key_sha256` computed, import by name or identifier) and the extended `ledger_bank_applications` data source, which lists stored and host-configured applications (`source`), disabled ones included. Applications configured on the host are read-only (`setting_pinned`). The shared bank-data settings are in `ledger_settings_banking` (done). Never put banking credentials in Terraform: the key is write-only and never in state (ADR-0017). | done (TS2, ADR-0017) |
+| Bank integration settings (provider applications, Enable Banking app and developer mode, credentials) | `ledger_bank_application` (name-addressed, `private_key_wo` with `private_key_wo_version`, `public_key_sha256` computed, import by name or identifier) and the extended `ledger_bank_applications` data source, which lists stored and host-configured applications (`source`), disabled ones included. Applications configured on the host are read-only (`setting_pinned`). The shared bank-data settings are in `ledger_settings_banking` (done). Never put banking credentials in Terraform: the key is write-only and never in state (ADR-0018). | done (TS2, ADR-0018) |
 | Pulse event publishing, observability and other operational settings | `ledger_settings_pulse` (`creds_wo`, write-only), `ledger_settings_mcp`, `ledger_settings_logging`, `ledger_settings_alerts` (ADR-0016). | done (TS1, ADR-0016) |
 
 ### Derived views and reference data (read-only)
@@ -130,8 +130,8 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
   major, warn on a newer minor. **Done** (ADR-0008); the harness checks the exact pin (ADR-0002).
 - **F8** Client reliability: idempotent-read retries (D17, at most 3 with backoff) and timeouts, shared by all resources.
 - **TS1** (done, ADR-0016) The settings group resources (`ledger_settings_reporting`, `_banking`, `_rates`, `_merchant_enrichment`, `_auth`, `_oidc`, `_pulse`, `_mcp`, `_logging`, `_alerts`) and the data source `ledger_deployment_settings`.
-- **TS2** (done, ADR-0017) `ledger_bank_application` (imported by name or identifier) on go-ledger S7. **TS3** `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent`. **TS4** `ledger_rule`, after go-ledger X2b.
-- **B1** (remaining: decision providers, tasks and consents (TS3), rules (TS4)) Settings, rules, provider and model settings, authentication options, bank integration settings, Pulse: settings groups are done (TS1); the rest is **blocked on
+- **TS2** (done, ADR-0018) `ledger_bank_application` (imported by name or identifier) on go-ledger S7. **TS3** (done, ADR-0017) `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent` and their data sources. **TS4** `ledger_rule`, after go-ledger X2b.
+- **B1** (remaining: rules (TS4)) Settings, rules, provider and model settings, authentication options, bank integration settings, Pulse: settings groups, decision resources and bank applications are done (TS1, TS3, TS2); the rest is **blocked on
   go-ledger API endpoints or follow-up tasks**. Control should ask for the API per group (rules; provider/model settings; app and planning
   settings; authentication options; bank integration settings; Pulse and operations) before the matching resource tasks.
 
@@ -206,11 +206,11 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /payment-matches/{id}/reverse` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
 | `POST /payment-matches/{id}/unconfirm` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
 | `POST /payment-matches/{id}/confirm-replacing` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `GET /bank-applications` | data source `ledger_bank_applications` (stored and configured applications, with source, enabled, key fingerprint and apply state) | done (list extended in TS2, ADR-0017) |
-| `POST /bank-applications` | resource `ledger_bank_application` (create; the key is write-only) | done (TS2, ADR-0017) |
-| `GET /bank-applications/{application}` | resource `ledger_bank_application` (read, import by name) | done (TS2, ADR-0017) |
-| `PATCH /bank-applications/{application}` | resource `ledger_bank_application` (update, rename in place, key replacement by version) | done (TS2, ADR-0017) |
-| `DELETE /bank-applications/{application}` | resource `ledger_bank_application` (destroy; refused while connections exist) | done (TS2, ADR-0017) |
+| `GET /bank-applications` | data source `ledger_bank_applications` (stored and configured applications, with source, enabled, key fingerprint and apply state) | done (list extended in TS2, ADR-0018) |
+| `POST /bank-applications` | resource `ledger_bank_application` (create; the key is write-only) | done (TS2, ADR-0018) |
+| `GET /bank-applications/{application}` | resource `ledger_bank_application` (read, import by name) | done (TS2, ADR-0018) |
+| `PATCH /bank-applications/{application}` | resource `ledger_bank_application` (update, rename in place, key replacement by version) | done (TS2, ADR-0018) |
+| `DELETE /bank-applications/{application}` | resource `ledger_bank_application` (destroy; refused while connections exist) | done (TS2, ADR-0018) |
 | `GET /bank-applications/{application}/institutions` | data source `ledger_bank_institutions` | done |
 | `GET /bank-connections` | data source `ledger_bank_connections` | done |
 | `POST /bank-connections` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
@@ -282,18 +282,18 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /settings/{group}` | the ten `ledger_settings_<group>` resources (read, import) | done (TS1, ADR-0016) |
 | `PATCH /settings/{group}` | the ten `ledger_settings_<group>` resources (create and update, write-only secrets, `reclassify` on reporting) | done (TS1, ADR-0016) |
 | `DELETE /settings/{group}` | the ten `ledger_settings_<group>` resources (destroy resets the group) | done (TS1, ADR-0016) |
-| `GET /decision-providers` | `ledger_decision_provider` (the fixed set of providers) | follow-up TS3 |
-| `GET /decision-providers/{provider}` | `ledger_decision_provider` | follow-up TS3 |
-| `PATCH /decision-providers/{provider}` | `ledger_decision_provider` (`api_key` write-only) | follow-up TS3 |
-| `DELETE /decision-providers/{provider}` | `ledger_decision_provider` (destroy resets it) | follow-up TS3 |
-| `GET /decision-tasks` | `ledger_decision_task` (the fixed set of tasks) | follow-up TS3 |
-| `GET /decision-tasks/{task}` | `ledger_decision_task` | follow-up TS3 |
-| `PATCH /decision-tasks/{task}` | `ledger_decision_task` | follow-up TS3 |
-| `DELETE /decision-tasks/{task}` | `ledger_decision_task` (destroy resets it) | follow-up TS3 |
-| `GET /decision-consents` | `ledger_decision_consent` and its data sources | follow-up TS3 |
-| `POST /decision-consents` | `ledger_decision_consent` (a consent is never edited) | follow-up TS3 |
-| `GET /decision-consents/{id}` | `ledger_decision_consent` | follow-up TS3 |
-| `POST /decision-consents/{id}/revoke` | `ledger_decision_consent` (destroy revokes) | follow-up TS3 |
+| `GET /decision-providers` | the fixed set of providers is known to the provider (`name` is validated against it); each is read through its own route by `ledger_decision_provider` and its data source | done (TS3, ADR-0017) |
+| `GET /decision-providers/{provider}` | `ledger_decision_provider` | done (TS3, ADR-0017) |
+| `PATCH /decision-providers/{provider}` | `ledger_decision_provider` (`api_key` write-only) | done (TS3, ADR-0017) |
+| `DELETE /decision-providers/{provider}` | `ledger_decision_provider` (destroy resets it) | done (TS3, ADR-0017) |
+| `GET /decision-tasks` | the fixed set of tasks is known to the provider (`name` is validated against it); each is read through its own route by `ledger_decision_task` and its data source | done (TS3, ADR-0017) |
+| `GET /decision-tasks/{task}` | `ledger_decision_task` | done (TS3, ADR-0017) |
+| `PATCH /decision-tasks/{task}` | `ledger_decision_task` | done (TS3, ADR-0017) |
+| `DELETE /decision-tasks/{task}` | `ledger_decision_task` (destroy resets it) | done (TS3, ADR-0017) |
+| `GET /decision-consents` | `ledger_decision_consent` (import by id), data sources `ledger_decision_consent` and `ledger_decision_consents` | done (TS3, ADR-0017) |
+| `POST /decision-consents` | `ledger_decision_consent` (a consent is never edited) | done (TS3, ADR-0017) |
+| `GET /decision-consents/{id}` | `ledger_decision_consent` | done (TS3, ADR-0017) |
+| `POST /decision-consents/{id}/revoke` | `ledger_decision_consent` (destroy revokes) | done (TS3, ADR-0017) |
 | `GET /suggestions` | read-only data sources over the decision suggestions: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `GET /suggestions/{id}` | read-only data sources over the decision suggestions: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `POST /suggestions/{id}/accept` | review workflow: a person's decision on a queued suggestion, an action rather than state to converge (like the payment-match decisions) | exception |
