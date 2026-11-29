@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -64,11 +65,56 @@ type settingsSpec struct {
 	members    []settingsMember
 	secrets    []settingsSecret
 	reclassify bool // the reporting group: reclassify confirms a change of the reporting zone
+	// object is set for the decision providers and tasks (ADR-0017): decision_provider or decision_task. They are
+	// settings-shaped objects with one instance per name, so the resource has a required name and the type name is
+	// ledger_<object>. group is then the object's name for messages.
+	object string
+	names  []string // the fixed set of instance names of an object
+}
+
+// instance names the group or object the resource manages: the group itself, or the name written in the plan.
+func (r *settingsGroupResource) instance(ctx context.Context, g settingsGetter, diags *diag.Diagnostics) string {
+	if r.spec.object == "" {
+		return r.spec.group
+	}
+	var n types.String
+	diags.Append(g.GetAttribute(ctx, path.Root("name"), &n)...)
+	return n.ValueString()
+}
+
+func (r *settingsGroupResource) what(name string) string {
+	if r.spec.object == "" {
+		return name + " settings"
+	}
+	return strings.ReplaceAll(r.spec.object, "_", " ") + " " + name
+}
+
+func (r *settingsGroupResource) get(ctx context.Context, name string) (client.SettingsGroup, error) {
+	if r.spec.object != "" {
+		return r.client.GetDecisionObject(ctx, r.spec.object, name)
+	}
+	return r.client.GetSettingsGroup(ctx, name)
+}
+
+func (r *settingsGroupResource) update(ctx context.Context, name string, version int64, patch map[string]any) (client.SettingsGroup, error) {
+	if r.spec.object != "" {
+		return r.client.UpdateDecisionObject(ctx, r.spec.object, name, version, patch)
+	}
+	return r.client.UpdateSettingsGroup(ctx, name, version, patch)
+}
+
+func (r *settingsGroupResource) reset(ctx context.Context, name string, version int64, reclassify bool) (client.SettingsGroup, error) {
+	if r.spec.object != "" {
+		return r.client.ResetDecisionObject(ctx, r.spec.object, name, version)
+	}
+	return r.client.ResetSettingsGroup(ctx, name, version, reclassify)
 }
 
 type settingsGroupResource struct {
 	spec   settingsSpec
 	client *client.Client
+	// forData is set when the value is used to fill a data source: the write-only attributes do not exist there.
+	forData bool
 }
 
 var (
@@ -82,6 +128,10 @@ func newSettingsGroupResource(spec settingsSpec) func() resource.Resource {
 }
 
 func (r *settingsGroupResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	if r.spec.object != "" {
+		resp.TypeName = req.ProviderTypeName + "_" + r.spec.object
+		return
+	}
 	resp.TypeName = req.ProviderTypeName + "_settings_" + r.spec.group
 }
 
@@ -119,6 +169,14 @@ func (r *settingsGroupResource) Schema(_ context.Context, _ resource.SchemaReque
 		"apply_state_code": schema.StringAttribute{Computed: true, MarkdownDescription: "A stable error code when `apply_state` is `failed` (for example `secret_unreadable`), else null. Never a value."},
 		"apply_state_at":   schema.StringAttribute{Computed: true, MarkdownDescription: "When `apply_state` was last set, or null."},
 	}
+	if r.spec.object != "" {
+		attrs["id"] = schema.StringAttribute{Computed: true, MarkdownDescription: "The name of the object, the same as `name`.",
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}}
+		attrs["name"] = schema.StringAttribute{Required: true,
+			MarkdownDescription: "Which one: " + codeList(r.spec.names) + ". The set is fixed by Ledger; a change replaces the resource.",
+			Validators:          []validator.String{stringvalidator.OneOf(r.spec.names...)},
+			PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()}}
+	}
 	for _, m := range r.spec.members {
 		attrs[m.attr] = memberAttribute(m)
 	}
@@ -146,7 +204,18 @@ func (r *settingsGroupResource) Schema(_ context.Context, _ resource.SchemaReque
 	}
 }
 
+func codeList(names []string) string {
+	q := make([]string, len(names))
+	for i, n := range names {
+		q[i] = "`" + n + "`"
+	}
+	return strings.Join(q, ", ")
+}
+
 func settingsCommonDoc(s settingsSpec) string {
+	if s.object != "" {
+		return decisionCommonDoc(s)
+	}
 	var b strings.Builder
 	b.WriteString("**One resource per group, one per Ledger.** Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. ")
 	b.WriteString("A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. ")
@@ -322,7 +391,7 @@ func equalValues(m settingsMember, a, b attr.Value) bool {
 type memberValues map[string]attr.Value
 
 // applyGroup writes the group's read-only members, the secret companions and the managed members into st.
-func (r *settingsGroupResource) applyGroup(ctx context.Context, st *tfsdk.State, g client.SettingsGroup, managed memberValues, diags *diag.Diagnostics) {
+func (r *settingsGroupResource) applyGroup(ctx context.Context, st *tfsdk.State, name string, g client.SettingsGroup, managed memberValues, diags *diag.Diagnostics) {
 	set := func(name string, v attr.Value) {
 		diags.Append(st.SetAttribute(ctx, path.Root(name), v)...)
 	}
@@ -333,23 +402,26 @@ func (r *settingsGroupResource) applyGroup(ctx context.Context, st *tfsdk.State,
 	for _, s := range r.spec.secrets {
 		known[s.name] = s.name
 	}
-	name := func(k string) string {
+	attrName := func(k string) string {
 		if a, ok := known[k]; ok {
 			return a
 		}
 		return k
 	}
-	set("id", types.StringValue(r.spec.group))
+	set("id", types.StringValue(name))
+	if r.spec.object != "" {
+		set("name", types.StringValue(name))
+	}
 	set("version", types.Int64Value(g.Version))
 	set("updated_at", strOrNull(g.UpdatedAt))
 	sources := map[string]attr.Value{}
 	for k, v := range g.Sources {
-		sources[name(k)] = types.StringValue(v)
+		sources[attrName(k)] = types.StringValue(v)
 	}
 	set("sources", types.MapValueMust(types.StringType, sources))
 	pinned := make([]string, 0, len(g.Pinned))
 	for _, k := range g.Pinned {
-		pinned = append(pinned, name(k))
+		pinned = append(pinned, attrName(k))
 	}
 	sort.Strings(pinned)
 	pv := make([]attr.Value, len(pinned))
@@ -382,7 +454,9 @@ func (r *settingsGroupResource) applyGroup(ctx context.Context, st *tfsdk.State,
 		set(s.name+"_set_at", strOrNull(setAt))
 		set(s.name+"_source", strOrNull(source))
 		set(s.name+"_state", strOrNull(state))
-		set(s.name+"_wo", types.StringNull())
+		if !r.forData {
+			set(s.name+"_wo", types.StringNull())
+		}
 	}
 }
 
@@ -501,10 +575,11 @@ func (r *settingsGroupResource) errDetail(err error) string {
 }
 
 func (r *settingsGroupResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	name := r.instance(ctx, req.Plan, &resp.Diagnostics)
 	managed := r.managedFrom(ctx, req.Plan, &resp.Diagnostics)
-	g, err := r.client.GetSettingsGroup(ctx, r.spec.group)
+	g, err := r.get(ctx, name)
 	if err != nil {
-		resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(err))
+		resp.Diagnostics.AddError("Reading the "+r.what(name)+" failed", r.errDetail(err))
 		return
 	}
 	patch := map[string]any{}
@@ -528,35 +603,37 @@ func (r *settingsGroupResource) Create(ctx context.Context, req resource.CreateR
 		if _, ok := patch["timezone"]; ok && r.reclassifyWanted(ctx, req.Plan) {
 			patch["reclassify"] = true
 		}
-		g, err = r.client.UpdateSettingsGroup(ctx, r.spec.group, g.Version, patch)
+		g, err = r.update(ctx, name, g.Version, patch)
 		if err != nil {
-			resp.Diagnostics.AddError("Writing the "+r.spec.group+" settings failed", r.errDetail(err))
+			resp.Diagnostics.AddError("Writing the "+r.what(name)+" failed", r.errDetail(err))
 			return
 		}
 	}
 	resp.State.Raw = req.Plan.Raw.Copy()
-	r.applyGroup(ctx, &resp.State, g, r.refreshed(g, managed, &resp.Diagnostics), &resp.Diagnostics)
+	r.applyGroup(ctx, &resp.State, name, g, r.refreshed(g, managed, &resp.Diagnostics), &resp.Diagnostics)
 }
 
 func (r *settingsGroupResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	name := r.instance(ctx, req.State, &resp.Diagnostics)
 	managed := r.managedFrom(ctx, req.State, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	g, err := r.client.GetSettingsGroup(ctx, r.spec.group)
+	g, err := r.get(ctx, name)
 	if err != nil {
 		if client.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(err))
+		resp.Diagnostics.AddError("Reading the "+r.what(name)+" failed", r.errDetail(err))
 		return
 	}
 	// A managed member shows what Ledger is using: a value changed or pinned elsewhere is a difference to the plan.
-	r.applyGroup(ctx, &resp.State, g, r.refreshed(g, managed, &resp.Diagnostics), &resp.Diagnostics)
+	r.applyGroup(ctx, &resp.State, name, g, r.refreshed(g, managed, &resp.Diagnostics), &resp.Diagnostics)
 }
 
 func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	name := r.instance(ctx, req.Plan, &resp.Diagnostics)
 	plan := r.managedFrom(ctx, req.Plan, &resp.Diagnostics)
 	prev := r.managedFrom(ctx, req.State, &resp.Diagnostics)
 	var version types.Int64
@@ -565,9 +642,9 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 	var curGroup *client.SettingsGroup
 	pinned := func() map[string]bool {
 		if curGroup == nil {
-			cg, gerr := r.client.GetSettingsGroup(ctx, r.spec.group)
+			cg, gerr := r.get(ctx, name)
 			if gerr != nil {
-				resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(gerr))
+				resp.Diagnostics.AddError("Reading the "+r.what(name)+" failed", r.errDetail(gerr))
 				return map[string]bool{}
 			}
 			curGroup = &cg
@@ -600,27 +677,27 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 	var g client.SettingsGroup
 	var err error
 	if len(patch) == 0 {
-		g, err = r.client.GetSettingsGroup(ctx, r.spec.group)
+		g, err = r.get(ctx, name)
 	} else {
 		if _, ok := patch["timezone"]; ok && r.reclassifyWanted(ctx, req.Plan) {
 			patch["reclassify"] = true
 		}
-		g, err = r.client.UpdateSettingsGroup(ctx, r.spec.group, version.ValueInt64(), patch)
+		g, err = r.update(ctx, name, version.ValueInt64(), patch)
 		if err != nil && client.IsVersionConflict(err) {
 			// The version also moves when a member this resource does not manage changes. Retry with the current
 			// version, but only when every member it does manage is still what state says: a change to those made
 			// outside Terraform is a conflict, never an overwrite.
-			if cur, gerr := r.client.GetSettingsGroup(ctx, r.spec.group); gerr == nil && cur.Version != version.ValueInt64() && r.unchanged(cur, prev) {
-				g, err = r.client.UpdateSettingsGroup(ctx, r.spec.group, cur.Version, patch)
+			if cur, gerr := r.get(ctx, name); gerr == nil && cur.Version != version.ValueInt64() && r.unchanged(cur, prev) {
+				g, err = r.update(ctx, name, cur.Version, patch)
 			}
 		}
 	}
 	if err != nil {
-		resp.Diagnostics.AddError("Writing the "+r.spec.group+" settings failed", r.errDetail(err))
+		resp.Diagnostics.AddError("Writing the "+r.what(name)+" failed", r.errDetail(err))
 		return
 	}
 	resp.State.Raw = req.Plan.Raw.Copy()
-	r.applyGroup(ctx, &resp.State, g, r.refreshed(g, plan, &resp.Diagnostics), &resp.Diagnostics)
+	r.applyGroup(ctx, &resp.State, name, g, r.refreshed(g, plan, &resp.Diagnostics), &resp.Diagnostics)
 }
 
 // pinnedSet is the set of keys that a configuration layer pins.
@@ -649,24 +726,32 @@ func (r *settingsGroupResource) unchanged(cur client.SettingsGroup, prev memberV
 
 // Delete resets the group (ADR-0066): every stored member that no configuration layer pins, and the stored secrets.
 func (r *settingsGroupResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	g, err := r.client.GetSettingsGroup(ctx, r.spec.group)
+	name := r.instance(ctx, req.State, &resp.Diagnostics)
+	g, err := r.get(ctx, name)
 	if err == nil {
-		_, err = r.client.ResetSettingsGroup(ctx, r.spec.group, g.Version, r.reclassifyWanted(ctx, req.State))
+		_, err = r.reset(ctx, name, g.Version, r.reclassifyWanted(ctx, req.State))
 	}
 	if err != nil && !client.IsNotFound(err) {
-		resp.Diagnostics.AddError("Resetting the "+r.spec.group+" settings failed", r.errDetail(err))
+		resp.Diagnostics.AddError("Resetting the "+r.what(name)+" failed", r.errDetail(err))
 	}
 }
 
 // ImportState adopts the group: every member stored through the API (source api) becomes managed.
 func (r *settingsGroupResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	if req.ID != r.spec.group {
+	name := r.spec.group
+	if r.spec.object != "" {
+		name = req.ID
+		if !slices.Contains(r.spec.names, name) {
+			resp.Diagnostics.AddError("Invalid import identifier", "The import identifier of ledger_"+r.spec.object+" is the name, one of "+strings.Join(r.spec.names, ", ")+".")
+			return
+		}
+	} else if req.ID != r.spec.group {
 		resp.Diagnostics.AddError("Invalid import identifier", "The import identifier of ledger_settings_"+r.spec.group+" is the group name, `"+r.spec.group+"`.")
 		return
 	}
-	g, err := r.client.GetSettingsGroup(ctx, r.spec.group)
+	g, err := r.get(ctx, name)
 	if err != nil {
-		resp.Diagnostics.AddError("Reading the "+r.spec.group+" settings failed", r.errDetail(err))
+		resp.Diagnostics.AddError("Reading the "+r.what(name)+" failed", r.errDetail(err))
 		return
 	}
 	managed := memberValues{}
@@ -684,5 +769,19 @@ func (r *settingsGroupResource) ImportState(ctx context.Context, req resource.Im
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	r.applyGroup(ctx, &resp.State, g, managed, &resp.Diagnostics)
+	r.applyGroup(ctx, &resp.State, name, g, managed, &resp.Diagnostics)
+}
+
+// decisionCommonDoc is the shared text of the decision provider and task resources.
+func decisionCommonDoc(s settingsSpec) string {
+	var b strings.Builder
+	b.WriteString("**One resource per name, one per Ledger.** The set of providers and tasks is fixed by Ledger and each always exists, so creating this resource adopts the object: it reads it and writes only the members written here. ")
+	b.WriteString("A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it. ")
+	b.WriteString("**Destroying the resource resets the whole object** (every stored member that no configuration layer pins" + map[bool]string{true: ", and the stored key", false: ""}[len(s.secrets) > 0] + ") to configuration or the defaults, and the object stays. ")
+	b.WriteString("Ledger refuses a reset or a change that would leave an enabled task without its provider's key (`400 validation_failed`), so destroy or disable the task first.\n\n")
+	b.WriteString("A member that Ledger's configuration (flags, environment, `.env` or YAML) sets is *pinned*: Ledger refuses to write it (`setting_pinned`) and the plan shows the difference until the member is removed here or from the configuration. See `sources` and `pinned`.\n\n")
+	b.WriteString("Needs an API token with the `integrations:read` and `integrations:write` (administrator-only) grants. **Every member is a sensitive write**: the provider must use the root token of the root account; any other token is refused with `root_token_required`. ")
+	b.WriteString("Ledger rebuilds its decision service after each write; `apply_state` reports whether that worked.\n\n")
+	b.WriteString("Import with the name: `terraform import ledger_" + s.object + ".example " + s.names[0] + "`. Import adopts every member stored through the API (source `api`).")
+	return b.String()
 }
