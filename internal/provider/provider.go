@@ -179,6 +179,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewAPITokenResource,
 		// Manual payments and status overrides (task F4, ADR-0011).
 		NewManualPaymentResource, NewStatusOverrideResource,
+		// Matching rules (task TS4, ADR-0019).
+		NewRuleResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	return append(resources, settingsGroupResources()...)
@@ -202,5 +204,7 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewManualPaymentDataSource, NewManualPaymentsDataSource, NewStatusOverrideDataSource,
 		// The read-only view of the deployment settings (task TS1, ADR-0016).
 		NewDeploymentSettingsDataSource,
+		// Matching rules (task TS4, ADR-0019).
+		NewRuleDataSource, NewRulesDataSource,
 	}, reportDataSources()...)
 }
