@@ -40,7 +40,47 @@ for target in $TARGETS; do
   GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 \
     go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . >> "$WORK/raw"
 done
-grep . "$WORK/raw" | sort -u > "$WORK/modules"
+grep . "$WORK/raw" | LC_ALL=C sort -u > "$WORK/modules"
+
+# No module may be replaced (a replace directive could point at a fork): MPL-2.0 modules are shipped unmodified, with a
+# pointer to the upstream source only (docs/decisions/0001 section 9). A replaced module fails the build here.
+replaced=$(go list -m -f '{{if .Replace}}{{.Path}} => {{.Replace.Path}}{{end}}' all | grep . || true)
+if [ -n "$replaced" ]; then
+  echo "go.mod has replace directives; the notices assume unmodified upstream modules:" >&2
+  echo "$replaced" >&2
+  exit 1
+fi
+
+# licence_id FILE: the SPDX identifier of a licence text, recognised from its wording. Fails on an unrecognised text, so
+# a new licence is reviewed by a person instead of being summarised wrongly. The full text is always reproduced.
+licence_id() {
+  if grep -Eq 'Mozilla Public License,? [Vv]ersion 2\.0' "$1"; then echo MPL-2.0
+  elif grep -q 'Apache License' "$1" && grep -q 'Version 2.0, January 2004' "$1"; then echo Apache-2.0
+  elif grep -q 'Permission is hereby granted, free of charge' "$1"; then echo MIT
+  elif grep -q 'Permission to use, copy, modify, and/or distribute this software' "$1"; then echo ISC
+  elif grep -q 'Redistribution and use in source and binary forms' "$1"; then
+    if grep -q 'Neither the name' "$1"; then echo BSD-3-Clause; else echo BSD-2-Clause; fi
+  else echo UNKNOWN
+  fi
+}
+
+# module_licence_file DIR: the licence file of a module directory (first LICENSE*/COPYING* by name).
+module_licence_file() {
+  find "$1" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' \) | LC_ALL=C sort | head -n 1
+}
+
+: > "$WORK/index"
+while read -r path version dir; do
+  [ -n "$dir" ] || { echo "module $path $version has no directory in the module cache; run go mod download" >&2; exit 1; }
+  lic=$(module_licence_file "$dir")
+  [ -n "$lic" ] || { echo "module $path $version has no licence file in $dir" >&2; exit 1; }
+  id=$(licence_id "$lic")
+  if [ "$id" = UNKNOWN ]; then
+    echo "module $path $version: licence file $(basename "$lic") is not a recognised licence text; extend licence_id after reading it" >&2
+    exit 1
+  fi
+  echo "$path@$version $id" >> "$WORK/index"
+done < "$WORK/modules"
 
 GOVERSION=$(go env GOVERSION)
 GOROOT_DIR=$(go env GOROOT)
@@ -77,20 +117,22 @@ section() {
     exit 1
   fi
 
-  while read -r path version dir; do
-    if [ -z "$dir" ]; then
-      echo "module $path $version has no directory in the module cache; run go mod download" >&2
-      exit 1
-    fi
-    lic=$(find "$dir" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' \) | sort | head -n 1)
-    if [ -z "$lic" ]; then
-      echo "module $path $version has no licence file in $dir" >&2
-      exit 1
-    fi
-    section "$path $version ($(basename "$lic"))" "$lic"
+  echo "Modules compiled into the provider binary (module@version, licence):"
+  echo
+  sed 's/^/  /' "$WORK/index"
+  echo
 
-    find "$dir" -maxdepth 1 -type f \( -iname NOTICE -o -iname NOTICE.txt -o -iname NOTICE.md \) | sort > "$WORK/notice-files"
-    find "$dir" -maxdepth 1 -type f -iname 'NOTICE*' | sort > "$WORK/notice-all"
+  while read -r path version dir; do
+    lic=$(module_licence_file "$dir")
+    section "$path $version ($(basename "$lic"))" "$lic"
+    if [ "$(licence_id "$lic")" = MPL-2.0 ]; then
+      echo "Source Code Form of $path $version (MPL-2.0 section 3.2): unmodified upstream source, available from"
+      echo "https://proxy.golang.org/$path/@v/$version.zip and from the module's repository."
+      echo
+    fi
+
+    find "$dir" -maxdepth 1 -type f \( -iname NOTICE -o -iname NOTICE.txt -o -iname NOTICE.md \) | LC_ALL=C sort > "$WORK/notice-files"
+    find "$dir" -maxdepth 1 -type f -iname 'NOTICE*' | LC_ALL=C sort > "$WORK/notice-all"
     comm -23 "$WORK/notice-all" "$WORK/notice-files" | while read -r skipped; do
       echo "warning: $path $version: skipped $(basename "$skipped"), which is not NOTICE, NOTICE.txt or NOTICE.md; check whether its licence terms must be passed on" >&2
     done
