@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`120a12b508815d8dc58947dd0fbc14362e3b89ef`** (API 1.0.0, **170 operations on 122 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (the move from `99a3d6a`, ADR-0017 addendum, added `GET /payment-matching/runs/latest`; TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to this commit, which descends from `ee39ebf`, ADR-0019). The pin moves only by a reviewed
+`92a9c06e527db204945a5a5702a4101dbc70737c`** (API 1.0.0, **175 operations on 127 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (the move from `99a3d6a`, ADR-0017 addendum, added `GET /payment-matching/runs/latest`; TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to `120a12b`, which descends from `ee39ebf`, ADR-0019; this change to `92a9c06`, which descends from `120a12b`, with the bank read endpoints and purge evidence of go-ledger ADR-0081 and ADR-0082). The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -38,7 +38,7 @@ OpenAPI document of a go-ledger checkout at the commit named above (see Decision
 | Deferral plans and their adjustments (`/deferral-plans`, `/adjustments`, `/adjustments/{adjustment_id}/paid` and `/unpaid`, undo, history) | `ledger_deferral_plan` (create, revise, destroy = undo) and `ledger_deferral_plan_adjustment`, whose `paid` attribute calls the paid and unpaid operations (marking an adjustment paid is the person's own record, not a bank fact); history as a data source. They hang off an **occurrence**, which Ledger derives and may recreate, so a data source to find the occurrence is part of the task. (ADR-0010) | done |
 | Manual payments (`/occurrences/{id}/manual-payments`) | `ledger_manual_payment`: a payment the person records by hand, user data and not a bank fact. Cannot be changed (replace). Data sources `ledger_manual_payment` and `ledger_manual_payments` (ADR-0011). | done (F4) |
 | Manual status override (`PUT/DELETE /occurrences/{id}/status-override`) | `ledger_occurrence_status_override`, and a data source of the same name (ADR-0011) | done (F4) |
-| Merchant review decisions (`PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`) | **Exception.** A user correction over a bank fact, but a configuration cannot find its operand: **the API has no transaction list or search endpoint**, so a transaction identifier cannot be obtained or declared, and the operations are decisions in a review queue. Revisit when the API serves a way to find transactions. | exception |
+| Merchant review decisions (`PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`) | **Exception.** A user correction over a bank fact. **go-ledger lists bank transactions with `GET /transactions` since 92a9c06**, but these operations are a person's decisions in a review queue, not configuration to converge (see Decision 7). Revisit only if the operator decides otherwise. | exception |
 | Rules (expr-lang matching rules, `/rules`, archive and unarchive) | `ledger_rule` (`archived`, `enabled` and `confirming` attributes; destroy deletes; compile errors with line and column at plan or apply; a confirming rule is a sensitive write that needs the root token) and the data sources `ledger_rule` and `ledger_rules` (ADR-0019). Only the `matching` purpose exists in the API: categorisation rules are not served. `POST /rules/evaluate` is a dry run used for plan-time checks, not a resource. | done (TS4, ADR-0019) |
 
 The B1 group below (settings, rules, provider and model settings, authentication options, bank integration settings, Pulse and
@@ -63,7 +63,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 | `GET /bank-applications`, `GET /bank-applications/{application}/institutions`, `GET /bank-connections`, `GET /bank-connections/{id}` | Data sources `ledger_bank_applications`, `ledger_bank_institutions`, `ledger_bank_connections` and `ledger_bank_connection`: status and freshness of what is connected, so a configuration can depend on it. Balances and account identifier hints are not read at all, and the docs say the rest are bank-sourced facts (ADR-0013). | done |
 | `GET /auth/methods` (public) | `ledger_auth_methods` data source (public information). | done (F5, ADR-0012) |
 | `GET /merchants/sources` | `ledger_merchant_sources` data source: the vocabulary of merchant sources. | done (F5, ADR-0012) |
-| `GET /transactions/{id}/merchant` | **Exception.** The merchant annotation of one bank transaction, a bank fact whose operand a configuration cannot find (no transaction list or search endpoint). Merchants themselves are read through `ledger_merchant` data sources. | exception |
+| `GET /transactions/{id}/merchant` | **Exception.** The merchant annotation of one bank transaction: a bank fact, read-only and never declared (see Decision 7). Merchants themselves are read through `ledger_merchant` data sources. | exception |
 | `GET /openapi.json`, `GET /openapi.yaml` | Used by the provider itself: `GET /openapi.json` is the compatibility check in `Configure` (D18, ADR-0008); `GET /openapi.yaml` is not read. Neither is a resource. | done (F7) for `/openapi.json`; exception for `/openapi.yaml` |
 
 ### Exceptions, with the reason
@@ -71,10 +71,10 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 | Operations | Reason |
 | --- | --- |
 | Bank connections: `POST /bank-connections`, `/complete`, `/{id}/reconnect`, `/{id}/refresh`, `/{id}/disconnect` | **Consent flow.** Connecting a bank needs the person at the bank's own page, and the redirect returns a one-time code. Terraform must not bypass or script consent, and a plan cannot express a flow that completes outside it. Refresh is an imperative action. The connection (a bank-sourced fact) is read through data sources only. |
-| Bank-sourced facts: accounts, balances, transactions (and their match annotations; `GET /transactions/{id}/merchant` is named above) | **Bank facts.** Provider-supplied, kept separate from user corrections by design; never declared. |
-| `POST /payment-matches` and `/confirm`, `/reject`, `/unmatch`, `/correct`, `/reverse`, `/unconfirm`, `/confirm-replacing`; `POST /payment-matching/runs` | **Review workflow and actions over bank facts.** The match decisions are user corrections, but **the API has no transaction list or search endpoint, so a configuration cannot find the transaction operand** of `POST /payment-matches`, and the others are decisions on a queue of candidate matches and an imperative run, not state to converge. Reads are data sources (F5). Revisit if the API gains a way to find transactions. |
+| Bank-sourced facts: accounts, balances, transactions (and their match annotations; `GET /transactions/{id}/merchant` is named above) | **Bank facts.** Provider-supplied, kept separate from user corrections by design; never declared. Includes the read endpoints `GET /bank-accounts`, `GET /bank-accounts/{id}`, `GET /bank-accounts/{id}/balances`, `GET /transactions` and `GET /transactions/{id}` (go-ledger 92a9c06, ADR-0081); see Decision 7. |
+| `POST /payment-matches` and `/confirm`, `/reject`, `/unmatch`, `/correct`, `/reverse`, `/unconfirm`, `/confirm-replacing`; `POST /payment-matching/runs` | **Review workflow and actions over bank facts.** The match decisions are user corrections, but they are a person's decisions in a review queue (and an imperative run), not configuration to converge, even though go-ledger lists transactions with `GET /transactions` since 92a9c06 (Decision 7). Reads are data sources (F5). Revisit only if the operator decides otherwise. |
 | `POST /merchants/{id}/merge` | **Action.** Merging folds one merchant into another and rewrites what refers to it; it is an event, not state to converge. Declare the merchants that should exist; merge them through the UI or API. |
-| `PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`, `GET /transactions/{id}/merchant` | Merchant review decisions and the merchant annotation of a bank transaction: no transaction list or search endpoint, see the rows above. |
+| `PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`, `GET /transactions/{id}/merchant` | Merchant review decisions and the merchant annotation of a bank transaction: see the rows above and Decision 7. |
 | `POST /auth/sign-in`, `/sign-in/second-factor`, `/sign-out`, `/reauthenticate`, `PUT /auth/password`, `GET/POST /auth/recovery-sign-in` | **Interactive sign-in and a person's own credentials.** Sessions, cookies and CSRF tokens belong to a browser; a person's own password change is theirs to make. Terraform authenticates with an API token and never with a session. |
 | `/auth/two-factor` (status, TOTP enrolment, confirm, recovery codes, disable) | **Two-factor.** The TOTP secret and the recovery codes are shown once to the person and must not pass through state; enrolment needs a code from the person's authenticator. |
 | `/auth/oidc/authorize`, `/callback`, `/link`, `/reauthenticate` | **Single sign-on.** Browser redirects to an identity provider; the link is the person's own, made interactively. (The OIDC provider *configuration* is in the blocked list above.) |
@@ -116,6 +116,8 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
    missing from the index, when the index names one the document does not serve, or when the counts disagree. `make test` runs the
    offline half: the index is well formed, has no duplicates and matches the stated counts.
 
+7. **Bank read endpoints and purge (go-ledger 92a9c06).** go-ledger serves `GET /bank-accounts`, `GET /bank-accounts/{id}`, `GET /bank-accounts/{id}/balances`, `GET /transactions` and `GET /transactions/{id}`. They are bank facts, read-only and never declared, so they are exceptions with the bank-fact reason, the same as the bank-sourced facts already in the table; no resource or data source is added for them. The purge (`ledger purge connection`, go-ledger ADR-0082) is host-only and adds no operation. The review decisions and merchant annotations that were exceptions because the API had no transaction list stay exceptions: `GET /transactions` now lists bank facts, but a person's review decision is an action on a queue, not state a configuration converges. That the review actions stay exceptions is the maintainers' decision, and it applies until the operator decides otherwise. Whether a configuration may reference a bank transaction is an operator decision and is not taken here.
+
 ## Follow-up work (one worker each)
 
 - **F1** `ledger_user` and `ledger_user_password` (write-only) with data sources; destroy disables. Done: ADR-0014.
@@ -136,7 +138,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `120a12b508815d8dc58947dd0fbc14362e3b89ef`: **170 operations on 122 paths**. One row per
+Derived against go-ledger `work` at `92a9c06e527db204945a5a5702a4101dbc70737c`: **175 operations on 127 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -196,15 +198,15 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `PUT /occurrences/{id}/status-override` | `ledger_occurrence_status_override` | done (F4) |
 | `DELETE /occurrences/{id}/status-override` | `ledger_occurrence_status_override` | done (F4) |
 | `GET /payment-matches` | data source `ledger_payment_matches` | done (F5, ADR-0012) |
-| `POST /payment-matches` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
+| `POST /payment-matches` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
 | `GET /payment-matches/{id}` | data source `ledger_payment_match` | done (F5, ADR-0012) |
-| `POST /payment-matches/{id}/confirm` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/reject` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/unmatch` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/correct` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/reverse` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/unconfirm` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
-| `POST /payment-matches/{id}/confirm-replacing` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/confirm` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/reject` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/unmatch` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/correct` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/reverse` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/unconfirm` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/{id}/confirm-replacing` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
 | `GET /bank-applications` | data source `ledger_bank_applications` (stored and configured applications, with source, enabled, key fingerprint and apply state) | done (list extended in TS2, ADR-0018) |
 | `POST /bank-applications` | resource `ledger_bank_application` (create; the key is write-only) | done (TS2, ADR-0018) |
 | `GET /bank-applications/{application}` | resource `ledger_bank_application` (read, import by name) | done (TS2, ADR-0018) |
@@ -219,12 +221,17 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /bank-connections/{id}/refresh` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
 | `POST /bank-connections/{id}/disconnect` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
 | `POST /mcp` | Model Context Protocol endpoint, not a configuration object | exception |
-| `POST /payment-matching/runs` | review workflow or run over bank transactions: the API has no transaction list or search endpoint, so a configuration cannot find the operand; decisions in a queue, not state to converge | exception |
+| `POST /payment-matching/runs` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
 | `GET /payment-matching/runs/latest` | the outcome of the latest imperative matching run (see `POST /payment-matching/runs`): a changing record of an action, not configuration; no data source | exception |
 | `GET /merchants/sources` | data source `ledger_merchant_sources` (provider vocabulary of merchant sources, read-only) | done (F5, ADR-0012) |
+| `GET /bank-accounts` | bank fact: imported accounts with their balances and freshness; never declared (see Decision 7) | exception |
+| `GET /bank-accounts/{id}` | bank fact: one imported account; never declared (see Decision 7) | exception |
+| `GET /bank-accounts/{id}/balances` | bank fact: balance snapshots of an account; never declared (see Decision 7) | exception |
+| `GET /transactions` | bank fact: imported bank transactions; never declared (see Decision 7) | exception |
+| `GET /transactions/{id}` | bank fact: one imported bank transaction; never declared (see Decision 7) | exception |
 | `GET /transactions/{id}/merchant` | bank fact: the merchant annotation of a bank transaction; read through the merchant data sources of ADR-0007 where it matters | exception |
-| `PUT /transactions/{id}/merchant/review` | review decision over a bank transaction: the API has no transaction list or search endpoint, so a configuration cannot find the operand | exception |
-| `DELETE /transactions/{id}/merchant/review` | review decision over a bank transaction: the API has no transaction list or search endpoint, so a configuration cannot find the operand | exception |
+| `PUT /transactions/{id}/merchant/review` | review decision over a bank transaction: a person's decision over a bank transaction (see Decision 7) | exception |
+| `DELETE /transactions/{id}/merchant/review` | review decision over a bank transaction: a person's decision over a bank transaction (see Decision 7) | exception |
 | `GET /merchants` | `ledger_merchant`, `ledger_merchant` and `ledger_merchants` data sources (ADR-0007, PR #8) | done |
 | `POST /merchants` | `ledger_merchant`, `ledger_merchant` and `ledger_merchants` data sources (ADR-0007, PR #8) | done |
 | `GET /merchants/{id}` | `ledger_merchant`, `ledger_merchant` and `ledger_merchants` data sources (ADR-0007, PR #8) | done |

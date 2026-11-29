@@ -58,10 +58,11 @@ Read-Only:
 - `needs_review` (Boolean) Whether a person should review it.
 - `occurrence_id` (String) The occurrence it pays.
 - `origin` (String) auto_rule, model_suggestion or user.
+- `purged_evidence` (Attributes) The evidence snapshot kept when the bank transaction was purged, or null otherwise. It holds no description, counterparty or provider identifier. (see [below for nested schema](#nestedatt--items--purged_evidence))
 - `reason` (String) The reason given, or null.
 - `state` (String) suggested, confirmed, rejected or reversed.
-- `transaction` (Attributes) The bank transaction (a bank-sourced fact). (see [below for nested schema](#nestedatt--items--transaction))
-- `transaction_id` (String) The bank transaction.
+- `transaction` (Attributes) The bank transaction (a bank-sourced fact), or null when it was purged. (see [below for nested schema](#nestedatt--items--transaction))
+- `transaction_id` (String) The bank transaction, or null when it was purged.
 - `updated_at` (String) When it last changed.
 - `version` (Number) The version.
 
@@ -125,6 +126,27 @@ Read-Only:
 - `kind` (String) user, token or system.
 - `user_id` (String) The user, when there is one.
 - `via` (String) session, token, mcp or system.
+
+
+
+<a id="nestedatt--items--purged_evidence"></a>
+### Nested Schema for `items.purged_evidence`
+
+Read-Only:
+
+- `amount` (Attributes) The transaction's signed source amount and currency, exact (a payment is negative). (see [below for nested schema](#nestedatt--items--purged_evidence--amount))
+- `booking_date` (String) The booking date (else value date, else transaction date).
+- `counted` (Boolean) Whether the transaction was booked, still reported and not superseded at the purge.
+- `provider` (String) The banking-data provider that reported the transaction.
+- `purged_at` (String) When the bank evidence was purged (RFC 3339, UTC).
+
+<a id="nestedatt--items--purged_evidence--amount"></a>
+### Nested Schema for `items.purged_evidence.amount`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
 
 
 
