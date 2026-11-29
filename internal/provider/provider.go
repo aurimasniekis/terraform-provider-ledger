@@ -164,7 +164,7 @@ func (p *ledgerProvider) Configure(ctx context.Context, req provider.ConfigureRe
 
 func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 	// Each remaining configurable object (decision D18) adds its constructors here.
-	return []func() resource.Resource{
+	resources := []func() resource.Resource{
 		// Organisation (task T3, decision D12, go-ledger ADR-0053).
 		NewCategoryResource, NewLabelResource, NewBucketResource,
 		NewCategoryAssignmentResource, NewLabelAssignmentResource, NewBucketMemberResource,
@@ -180,6 +180,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		// Manual payments and status overrides (task F4, ADR-0011).
 		NewManualPaymentResource, NewStatusOverrideResource,
 	}
+	// Runtime settings groups (task TS1, ADR-0016).
+	return append(resources, settingsGroupResources()...)
 }
 
 func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSource {
@@ -198,5 +200,7 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewAPITokenDataSource, NewAPITokensDataSource,
 		// Manual payments and status overrides (task F4, ADR-0011).
 		NewManualPaymentDataSource, NewManualPaymentsDataSource, NewStatusOverrideDataSource,
+		// The read-only view of the deployment settings (task TS1, ADR-0016).
+		NewDeploymentSettingsDataSource,
 	}, reportDataSources()...)
 }
