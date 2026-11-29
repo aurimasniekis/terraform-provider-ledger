@@ -1,0 +1,11 @@
+# Keeps the commit-SHA pins in ci.yml and the Go module dependencies current. Updates are pull requests, never merged automatically.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly

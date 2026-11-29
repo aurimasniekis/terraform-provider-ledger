@@ -1,0 +1,5 @@
+# The Ledger build the acceptance harness runs against (docs/decisions/0002).
+# commit: a commit of aurimasniekis/go-ledger (reachable from its work branch).
+# api_version: info.version of the OpenAPI document that commit serves at /api/v1/openapi.json.
+commit=92a9c06e527db204945a5a5702a4101dbc70737c
+api_version=1.0.0

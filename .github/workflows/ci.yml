@@ -1,0 +1,214 @@
+# Validation for pushes and pull requests. Release and publishing workflows are separate and not part of this file.
+# Every action is pinned by commit SHA; the version in the trailing comment is the release it names.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+# Read-only by default. No job in this file requests a write scope.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Tool versions are pinned here and changed deliberately (see docs/decisions/0001).
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.10.0
+  ACTIONLINT_VERSION: v1.7.12
+  ZIZMOR_VERSION: 1.32.0
+  GORELEASER_VERSION: v2.20.3
+
+jobs:
+  workflow-lint:
+    name: workflow lint (actionlint, zizmor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install actionlint
+        run: |
+          GOBIN="$RUNNER_TEMP/tools" go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: actionlint
+      - name: Install zizmor
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --only-binary :all: "zizmor==${ZIZMOR_VERSION}"
+          echo "$RUNNER_TEMP/zizmor/bin" >> "$GITHUB_PATH"
+      # --offline: static audits only (unpinned uses, permissions, injection). No API token is passed.
+      - name: zizmor (unpinned actions and permissions)
+        run: zizmor --offline --min-severity low .github/workflows
+      # Negative fixtures run first, so a broken pattern cannot pass the real workflows silently.
+      - name: Permission policy (read-only scopes only)
+        run: make workflow-policy
+
+  go-format-lint:
+    name: go format and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install golangci-lint
+        run: |
+          GOBIN="$RUNNER_TEMP/tools" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: gofmt -s
+        run: make fmt-check
+      - name: go vet
+        run: make vet
+      - name: golangci-lint
+        run: make lint
+
+  go-test:
+    name: go test (race)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Unit tests with the race detector
+        run: make test
+
+  go-build:
+    name: go build (pure Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build the provider with CGO_ENABLED=0
+        run: make build
+      - name: Check THIRD_PARTY_NOTICES.txt against the compiled module set
+        run: make notices-check
+
+  docs:
+    name: provider docs are up to date (tfplugindocs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # tfplugindocs runs a Terraform CLI to read the provider schema. Its version is pinned with --tf-version in
+      # main.go (ADR-0001 section 10), so the job never uses the terraform on PATH; hc-install downloads it.
+      - name: Regenerate and validate docs, fail on drift
+        run: make docs-check
+
+  acceptance:
+    name: acceptance (local Ledger, no network services)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the Ledger pin
+        id: pin
+        run: echo "commit=$(sed -n 's/^commit=//p' internal/ledgertest/ledger.pin)" >> "$GITHUB_OUTPUT"
+      - name: Check out Ledger at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: aurimasniekis/go-ledger
+          ref: ${{ steps.pin.outputs.commit }}
+          path: go-ledger
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The server, its database and its token are all local and temporary; no bank, model or rate service is used.
+      # terraform-plugin-testing installs this exact Terraform CLI (the same version tfplugindocs is pinned to in
+      # main.go, ADR-0001 section 10) instead of the latest release or whatever the runner image ships.
+      - name: Acceptance tests against the pinned Ledger
+        env:
+          TF_ACC_TERRAFORM_VERSION: "1.11.4"
+        run: make acceptance LEDGER_ACC_SOURCE="$GITHUB_WORKSPACE/go-ledger"
+
+  release-config:
+    name: release config (goreleaser check, unsigned snapshot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Validate .goreleaser.yml and build an unsigned snapshot
+        run: make release-check release-snapshot
+      # Fails when the notices TARGETS list (scripts/generate-notices.sh) differs from the snapshot's binaries.
+      - name: Check the notices TARGETS list against the snapshot
+        run: make release-targets-check
+
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install govulncheck
+        run: |
+          GOBIN="$RUNNER_TEMP/tools" go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: govulncheck ./...
+        run: govulncheck ./...
+
+  dependency-review:
+    name: dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Review dependency changes in the pull request
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
