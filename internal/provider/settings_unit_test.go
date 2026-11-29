@@ -457,6 +457,25 @@ func TestSettingsPinnedMemberFailsLoudly(t *testing.T) {
 	})
 }
 
+// Creating with a pinned member set to a value other than the host's is refused by Ledger and nothing is stored.
+func TestSettingsCreateWithPinnedMemberAtOtherValueStoresNothing(t *testing.T) {
+	f, factories := newFakeSettingsProvider(t)
+	f.pinned["logging/level"] = "environment" // the effective value is the default, info
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: "resource \"ledger_settings_logging\" \"l\" {\n  level = \"debug\"\n}\n", ExpectError: regexp.MustCompile(`(?s)setting_pinned.*configuration layer`), Check: func(*terraform.State) error {
+				return nil
+			}},
+			{PreConfig: func() {
+				if v := f.storedValue("logging", "level"); v != nil {
+					t.Errorf("a pinned member was stored: %v", v)
+				}
+			}, Config: "resource \"ledger_settings_logging\" \"l\" {}\n", Check: tfresource.TestCheckResourceAttr("ledger_settings_logging.l", "sources.level", "environment")},
+		},
+	})
+}
+
 func TestSettingsManagedThenPinnedThenRemovedSendsNoPatch(t *testing.T) {
 	f, factories := newFakeSettingsProvider(t)
 	var before int

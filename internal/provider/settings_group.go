@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -49,6 +50,8 @@ type settingsMember struct {
 	oneOf     []string
 	desc      string
 	sensitive bool // a write needs the root token (API token) or a recent sign-in (session): ADR-0066 point 19
+	// noPadding refuses a list entry with leading or trailing white space, as Ledger does (ADR-0017 point 9).
+	noPadding bool
 }
 
 // settingsSecret is a write-only secret member. Terraform gets <name>_wo, <name>_wo_version and the read-only
@@ -70,6 +73,66 @@ type settingsSpec struct {
 	// ledger_<object>. group is then the object's name for messages.
 	object string
 	names  []string // the fixed set of instance names of an object
+	// effective adds the read-only effective_fields and effective_fields_by_route that Ledger computes for a decision
+	// task on every read (go-ledger S8f, ADR-0017 point 9).
+	effective bool
+}
+
+// effectiveRoute is one entry of effective_fields_by_route.
+var effectiveRouteType = types.ObjectType{AttrTypes: map[string]attr.Type{"route": types.StringType, "fields": types.ListType{ElemType: types.StringType}}}
+
+const (
+	effectiveFieldsDoc = "Read-only. The exact fields that would be sent on the task's main route, which is what Ledger sends: the explicit `fields` or the provider's defaults for the task, without duplicates. Computed by Ledger on every read, never stored; empty when no fields are set and no provider is chosen."
+	effectiveRoutesDoc = "Read-only. The fields each route would send, as Ledger shapes it: the main route first, then each fallback in order (a fallback sends its provider's defaults for the task). Each entry has `route` (`provider:model`) and `fields`. Empty when no provider is chosen."
+)
+
+// noPaddingValidator mirrors Ledger's refusal of a fields entry with leading or trailing white space.
+type noPaddingValidator struct{}
+
+func (noPaddingValidator) Description(context.Context) string {
+	return "must not have leading or trailing whitespace"
+}
+func (v noPaddingValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+func (noPaddingValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if s := req.ConfigValue.ValueString(); strings.TrimSpace(s) != s {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid entry", fmt.Sprintf("The entry %q must not have leading or trailing whitespace.", s))
+	}
+}
+
+// setEffective writes effective_fields and effective_fields_by_route of a decision task from Ledger's answer. A Ledger
+// that does not serve them (older than go-ledger S8f) leaves them null.
+func setEffective(g client.SettingsGroup, set func(string, attr.Value)) {
+	fields, routes := types.ListNull(types.StringType), types.ListNull(effectiveRouteType)
+	var f []string
+	if ok, err := g.Member("effective_fields", &f); ok && err == nil {
+		fields = stringList(f)
+	}
+	var br []struct {
+		Route  string   `json:"route"`
+		Fields []string `json:"fields"`
+	}
+	if ok, err := g.Member("effective_fields_by_route", &br); ok && err == nil {
+		vals := make([]attr.Value, len(br))
+		for i, e := range br {
+			vals[i] = types.ObjectValueMust(effectiveRouteType.AttrTypes, map[string]attr.Value{"route": types.StringValue(e.Route), "fields": stringList(e.Fields)})
+		}
+		routes = types.ListValueMust(effectiveRouteType, vals)
+	}
+	set("effective_fields", fields)
+	set("effective_fields_by_route", routes)
+}
+
+func stringList(in []string) types.List {
+	vals := make([]attr.Value, len(in))
+	for i, s := range in {
+		vals[i] = types.StringValue(s)
+	}
+	return types.ListValueMust(types.StringType, vals)
 }
 
 // instance names the group or object the resource manages: the group itself, or the name written in the plan.
@@ -180,6 +243,10 @@ func (r *settingsGroupResource) Schema(_ context.Context, _ resource.SchemaReque
 	for _, m := range r.spec.members {
 		attrs[m.attr] = memberAttribute(m)
 	}
+	if r.spec.effective {
+		attrs["effective_fields"] = schema.ListAttribute{Computed: true, ElementType: types.StringType, MarkdownDescription: effectiveFieldsDoc}
+		attrs["effective_fields_by_route"] = schema.ListAttribute{Computed: true, ElementType: effectiveRouteType, MarkdownDescription: effectiveRoutesDoc}
+	}
 	for _, s := range r.spec.secrets {
 		attrs[s.name+"_wo"] = schema.StringAttribute{Optional: true, WriteOnly: true, Sensitive: true,
 			MarkdownDescription: s.desc + " **Write-only**: read from the configuration when it is sent, never stored in the plan or the state (needs Terraform 1.11 or later), and never returned by Ledger. " +
@@ -244,7 +311,11 @@ func memberAttribute(m settingsMember) schema.Attribute {
 	case skInt:
 		return schema.Int64Attribute{Optional: true, MarkdownDescription: desc}
 	case skList:
-		return schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: desc}
+		l := schema.ListAttribute{Optional: true, ElementType: types.StringType, MarkdownDescription: desc}
+		if m.noPadding {
+			l.Validators = []validator.List{listvalidator.ValueStringsAre(noPaddingValidator{})}
+		}
+		return l
 	}
 	a := schema.StringAttribute{Optional: true, MarkdownDescription: desc}
 	if len(m.oneOf) > 0 {
@@ -436,6 +507,9 @@ func (r *settingsGroupResource) applyGroup(ctx context.Context, st *tfsdk.State,
 	}
 	set("apply_state_code", code)
 	set("apply_state_at", strOrNull(g.ApplyState.At))
+	if r.spec.effective {
+		setEffective(g, set)
+	}
 	for _, m := range r.spec.members {
 		v, ok := managed[m.attr]
 		if !ok || v == nil {
@@ -639,17 +713,20 @@ func (r *settingsGroupResource) Update(ctx context.Context, req resource.UpdateR
 	var version types.Int64
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("version"), &version)...)
 	patch := map[string]any{}
-	var curGroup *client.SettingsGroup
+	var curGroup client.SettingsGroup
+	fetched := false
 	pinned := func() map[string]bool {
-		if curGroup == nil {
+		// Fetch once: a failed read is reported once and the later calls reuse its (empty) answer instead of asking again.
+		if !fetched {
+			fetched = true
 			cg, gerr := r.get(ctx, name)
 			if gerr != nil {
 				resp.Diagnostics.AddError("Reading the "+r.what(name)+" failed", r.errDetail(gerr))
-				return map[string]bool{}
+			} else {
+				curGroup = cg
 			}
-			curGroup = &cg
 		}
-		return pinnedSet(*curGroup)
+		return pinnedSet(curGroup)
 	}
 	r.secretPatch(ctx, req.Config, req.Plan, req.State, patch, pinned, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {

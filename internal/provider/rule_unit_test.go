@@ -1,10 +1,12 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -12,7 +14,10 @@ import (
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	fwresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
@@ -429,8 +434,40 @@ func TestRuleModifyPlanStaysSilentWhenTheDryRunFails(t *testing.T) {
 					{Config: ruleCfg("Pay", netflix+" and tx.currency == 'EUR'", "")},
 				},
 			})
+			// The framework test driver does not show diagnostics of a successful plan, so call ModifyPlan directly: the
+			// dry run fails and the plan must carry neither an error nor a warning.
+			c, err := client.New(client.Config{Endpoint: os.Getenv("LEDGER_ENDPOINT"), Token: "unit-token"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &ruleResource{client: c}
+			var sch fwresource.SchemaResponse
+			r.Schema(context.Background(), fwresource.SchemaRequest{}, &sch)
+			objType := sch.Schema.Type().TerraformType(context.Background())
+			attrTypes := objType.(tftypes.Object).AttributeTypes
+			vals := map[string]tftypes.Value{}
+			for k, typ := range attrTypes {
+				vals[k] = tftypes.NewValue(typ, nil)
+			}
+			vals["name"], vals["expression"] = tftypes.NewValue(tftypes.String, "Pay2"), tftypes.NewValue(tftypes.String, netflix+" and tx.currency == 'USD'")
+			plan := tfsdk.Plan{Schema: sch.Schema, Raw: tftypes.NewValue(objType, vals)}
+			before := f.evaluateCount()
+			resp := &fwresource.ModifyPlanResponse{Plan: plan}
+			r.ModifyPlan(context.Background(), fwresource.ModifyPlanRequest{Plan: plan, State: tfsdk.State{Schema: sch.Schema, Raw: tftypes.NewValue(objType, nil)}}, resp)
+			if f.evaluateCount() == before {
+				t.Error("ModifyPlan did not try the dry run")
+			}
+			if len(resp.Diagnostics) != 0 {
+				t.Errorf("a failed dry run must leave no diagnostics, got %v", resp.Diagnostics)
+			}
 		})
 	}
+}
+
+func (f *fakeRules) evaluateCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.evaluates
 }
 
 func TestRuleDataSourceNameIgnoresCaseAndWhiteSpace(t *testing.T) {

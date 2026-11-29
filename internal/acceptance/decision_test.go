@@ -2,7 +2,9 @@ package acceptance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
 	"testing"
 
@@ -20,8 +22,8 @@ const accDecisionKey = "acceptance-decision-api-key"
 // token: a write-only provider key (set, never in state), an enabled task validated by Ledger, a consent granted with an
 // attestation-free statement, import of all three, the data sources, and destroy (reset, reset, revoke).
 func TestDecisionResources(t *testing.T) {
-	_, c := userFixture(t)
-	const base = `
+	s, c := userFixture(t)
+	const head = `
 resource "ledger_decision_provider" "openai" {
   name               = "openai"
   api_key_wo         = "` + accDecisionKey + `"
@@ -37,7 +39,8 @@ resource "ledger_decision_task" "categorisation" {
   fields            = ["description", "amount", "candidate_names"]
   monthly_requests  = 500
 }
-
+`
+	const consent = `
 resource "ledger_decision_consent" "openai_categorisation" {
   depends_on        = [ledger_decision_task.categorisation]
   decision_provider = "openai"
@@ -46,6 +49,7 @@ resource "ledger_decision_consent" "openai_categorisation" {
   fields            = ["description", "amount", "candidate_names"]
 }
 `
+	const base = head + consent
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -102,6 +106,28 @@ data "ledger_decision_consent" "one" { id = ledger_decision_consent.openai_categ
 				resource.TestCheckResourceAttr("data.ledger_decision_consent.one", "state", "active"),
 				noAccSecret(accDecisionKey),
 			)},
+			// Revoking a consent is a sensitive write: destroying it with a token that is not the root token fails with
+			// root_token_required and the consent stays active. The root token is restored for the final destroy.
+			{PreConfig: func() {
+				code, body := postJSON(t, s, "/api/v1/auth/tokens", s.Token.Reveal(), map[string]any{"name": "integrations-only", "grants": []string{"integrations:read", "integrations:write"}})
+				if code != http.StatusCreated {
+					t.Fatalf("creating a limited token: HTTP %d", code)
+				}
+				var created struct {
+					Secret string `json:"secret"`
+				}
+				if err := json.Unmarshal(body, &created); err != nil || created.Secret == "" {
+					t.Fatal("the limited token answer carries no secret")
+				}
+				t.Setenv("LEDGER_TOKEN", created.Secret)
+			}, Config: head, ExpectError: regexp.MustCompile(`(?s)Revoking the consent failed.*root_token_required`)},
+			{PreConfig: func() {
+				t.Setenv("LEDGER_TOKEN", s.Token.Reveal())
+				consents, err := c.ListDecisionConsents(context.Background(), "openai", "categorisation", "active")
+				if err != nil || len(consents) != 1 || consents[0].State != "active" {
+					t.Fatalf("the consent must stay active after the refused destroy: %+v, %v", consents, err)
+				}
+			}, Config: base, PlanOnly: true},
 		},
 	})
 

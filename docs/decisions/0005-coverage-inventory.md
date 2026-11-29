@@ -11,8 +11,7 @@ Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
 `99a3d6a77a077a28642938339d1af04c00882d56`** (API 1.0.0, **169 operations on 121 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is commit
-`99a3d6a77a077a28642938339d1af04c00882d56` (TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to this commit, which descends from `ee39ebf`, ADR-0019), the same commit, which serves the same 169 operations on 121 paths. The pin moves only by a reviewed
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to this commit, which descends from `ee39ebf`, ADR-0019). The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -46,7 +45,7 @@ The B1 group below (settings, rules, provider and model settings, authentication
 operations) is **being designed in go-ledger, ADR-0066 (PR #163)**. It is a sequencing dependency on that API work and is **not
 descoped**: when its endpoints land in the OpenAPI document, the provider resources follow and this inventory is re-derived.
 
-| Provider and model settings (optional TypeSafe and LLM suggestion adapters, consent record) | Declarative resources wanted: `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent` (go-ledger ADR-0066: `/decision-providers`, `/decision-tasks`, `/decision-consents`, served since S8 and S9). `api_key` is write-only. Enabling the TypeSafe adapter needs the operator's recorded acceptance and the documented field list. | done (TS3, ADR-0017) |
+| Provider and model settings (optional TypeSafe and LLM suggestion adapters, consent record) | Declarative resources wanted: `ledger_decision_provider`, `ledger_decision_task`, `ledger_decision_consent` (go-ledger ADR-0066: `/decision-providers`, `/decision-tasks`, `/decision-consents`, served since S8 and S9). `api_key` is write-only. Enabling the TypeSafe adapter needs the operator's recorded acceptance and the documented field list. `ledger_decision_task` and its data source also show go-ledger S8f's computed `effective_fields` and `effective_fields_by_route`. | done (TS3, ADR-0017) |
 | Application and planning settings (reporting time zone, freshness thresholds, rate settings, merchant enrichment) | `ledger_settings_reporting` (with `reclassify`), `ledger_settings_banking`, `ledger_settings_rates`, `ledger_settings_merchant_enrichment` (`api_key_wo`), one resource per settings group (`/settings/{group}`, ADR-0016). The deployment settings (listeners, database, timeouts, secret-file keys, KEK) stay configuration-only with a read-only API view, and the tuning limits (matching windows, outbox, refresh budget) stay constants in code: both decisions of the operator, 2026-11-22. The view is the data source `ledger_deployment_settings`. | done (TS1, ADR-0016) |
 | Authentication options (`auth.require_2fa`, sign-in limits, OIDC provider configuration) | `ledger_settings_auth` and `ledger_settings_oidc` (`client_secret_wo`, write-only) (ADR-0016). | done (TS1, ADR-0016) |
 | Bank integration settings (provider applications, Enable Banking app and developer mode, credentials) | `ledger_bank_application` (name-addressed, `private_key_wo` with `private_key_wo_version`, `public_key_sha256` computed, import by name or identifier) and the extended `ledger_bank_applications` data source, which lists stored and host-configured applications (`source`), disabled ones included. Applications configured on the host are read-only (`setting_pinned`). The shared bank-data settings are in `ledger_settings_banking` (done). Never put banking credentials in Terraform: the key is write-only and never in state (ADR-0018). | done (TS2, ADR-0018) |
@@ -295,7 +294,7 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `PATCH /decision-providers/{provider}` | `ledger_decision_provider` (`api_key` write-only) | done (TS3, ADR-0017) |
 | `DELETE /decision-providers/{provider}` | `ledger_decision_provider` (destroy resets it) | done (TS3, ADR-0017) |
 | `GET /decision-tasks` | the fixed set of tasks is known to the provider (`name` is validated against it); each is read through its own route by `ledger_decision_task` and its data source | done (TS3, ADR-0017) |
-| `GET /decision-tasks/{task}` | `ledger_decision_task` | done (TS3, ADR-0017) |
+| `GET /decision-tasks/{task}` | `ledger_decision_task` (with the computed `effective_fields` and `effective_fields_by_route`) | done (TS3, ADR-0017) |
 | `PATCH /decision-tasks/{task}` | `ledger_decision_task` | done (TS3, ADR-0017) |
 | `DELETE /decision-tasks/{task}` | `ledger_decision_task` (destroy resets it) | done (TS3, ADR-0017) |
 | `GET /decision-consents` | `ledger_decision_consent` (import by id), data sources `ledger_decision_consent` and `ledger_decision_consents` | done (TS3, ADR-0017) |

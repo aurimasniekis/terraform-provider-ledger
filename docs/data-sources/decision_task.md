@@ -33,9 +33,11 @@ data "ledger_decision_task" "alerts" {
 - `auto_apply` (Boolean) Mark suggestions for automatic application instead of review. Allowed for the categorisation task only. Configuration key `auto_apply`.
 - `capability` (String) The capability the task needs. Empty means the task's own; any other value than the task's is refused. Configuration key `capability`.
 - `decision_provider` (String) The decision provider of the task. Required when the task is enabled. Configuration key `provider`.
+- `effective_fields` (List of String) Read-only. The exact fields that would be sent on the task's main route, which is what Ledger sends: the explicit `fields` or the provider's defaults for the task, without duplicates. Computed by Ledger on every read, never stored; empty when no fields are set and no provider is chosen.
+- `effective_fields_by_route` (List of Object) Read-only. The fields each route would send, as Ledger shapes it: the main route first, then each fallback in order (a fallback sends its provider's defaults for the task). Each entry has `route` (`provider:model`) and `fields`. Empty when no provider is chosen. (see [below for nested schema](#nestedatt--effective_fields_by_route))
 - `enabled` (Boolean) Ask the provider for suggestions for this task. Configuration key `enabled`.
 - `fallback` (List of String) Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key. Configuration key `fallback`.
-- `fields` (List of String) The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default. Configuration key `fields`.
+- `fields` (List of String) The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default; see `effective_fields` for what is sent. An entry must not have leading or trailing whitespace. Configuration key `fields`.
 - `id` (String) The name, the same as `name`.
 - `model` (String) The model identifier at the provider. Required when the task is enabled. Configuration key `model`.
 - `monthly_requests` (Number) The most requests per calendar month (UTC), every attempt counted (1 to 1000000). Configuration key `monthly_requests`.
@@ -45,3 +47,11 @@ data "ledger_decision_task" "alerts" {
 - `timeout` (String) The time limit for one run on one provider, retries included (1s to 2m). Configuration key `timeout`.
 - `updated_at` (String) When it was last written, or null while nothing is stored.
 - `version` (Number) The version of the object.
+
+<a id="nestedatt--effective_fields_by_route"></a>
+### Nested Schema for `effective_fields_by_route`
+
+Read-Only:
+
+- `fields` (List of String)
+- `route` (String)

@@ -13,7 +13,9 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	tfresource "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
@@ -86,6 +88,37 @@ func (f *fakeDecisions) represent(o string) map[string]any {
 			out["api_key_source"], out["api_key_state"], out["api_key_set_at"] = "api", "ok", "2026-11-29T00:00:00Z"
 			sources["api_key"] = "api"
 		}
+	}
+	if strings.HasPrefix(o, "decision-tasks/") {
+		// Like go-ledger S8f: the explicit fields or the provider's defaults, for the main route and then each fallback.
+		prov, _ := out["provider"].(string)
+		fields, _ := out["fields"].([]string)
+		if fl, ok := out["fields"].([]any); ok {
+			for _, v := range fl {
+				fields = append(fields, fmt.Sprint(v))
+			}
+		}
+		if len(fields) == 0 {
+			fields = []string{"description", "amount", "currency"}
+		}
+		eff, routes := []string{}, []any{}
+		if prov != "" {
+			eff = fields
+			routes = append(routes, map[string]any{"route": prov + ":" + fmt.Sprint(out["model"]), "fields": fields})
+			var fb []any
+			switch v := out["fallback"].(type) {
+			case []any:
+				fb = v
+			case []string:
+				for _, s := range v {
+					fb = append(fb, s)
+				}
+			}
+			for _, s := range fb {
+				routes = append(routes, map[string]any{"route": s, "fields": []string{"description", "amount", "currency"}})
+			}
+		}
+		out["effective_fields"], out["effective_fields_by_route"] = eff, routes
 	}
 	var updated any
 	if f.rows[o] {
@@ -415,10 +448,15 @@ func TestDecisionTaskLifecycleAndValidation(t *testing.T) {
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "id", "categorisation"),
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "enabled", "true"),
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "fields.1", "amount"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields.#", "2"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields.0", "description"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields_by_route.#", "1"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields_by_route.0.route", "openai:m-1"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields_by_route.0.fields.1", "amount"),
 				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "sources.model", "api"),
 				tfresource.TestCheckNoResourceAttr("ledger_decision_task.c", "retries"),
 			)},
-			// Dropping a member removes the stored value, other members stay.
+			// Dropping a member removes the stored value, other members stay; the effective fields follow the provider's defaults.
 			{Config: task("  enabled = true\n  decision_provider = \"openai\"\n  model = \"m-2\"\n"), Check: func(*terraform.State) error {
 				f.mu.Lock()
 				defer f.mu.Unlock()
@@ -428,6 +466,10 @@ func TestDecisionTaskLifecycleAndValidation(t *testing.T) {
 				}
 				return nil
 			}},
+			{Config: task("  enabled = true\n  decision_provider = \"openai\"\n  model = \"m-2\"\n"), Check: tfresource.ComposeAggregateTestCheckFunc(
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields.#", "3"),
+				tfresource.TestCheckResourceAttr("ledger_decision_task.c", "effective_fields_by_route.0.route", "openai:m-2"),
+			)},
 			{ResourceName: "ledger_decision_task.c", ImportState: true, ImportStateId: "categorisation", ImportStateVerify: true},
 		},
 	})
@@ -441,6 +483,9 @@ func TestDecisionTaskRulesFromLedgerSurface(t *testing.T) {
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"nope\"\n}\n", ExpectError: regexp.MustCompile(`(?s)name.*must be one of`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  timeout = \"soon\"\n}\n", ExpectError: regexp.MustCompile(`Invalid duration`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply = true\n}\n", ExpectError: regexp.MustCompile(`categorisation only`)},
+			// Ledger refuses a fields entry with leading or trailing whitespace; so does the provider, before any request.
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  fields = [\"amount\", \" description\"]\n}\n", ExpectError: regexp.MustCompile(`(?s)must\s+not\s+have\s+leading\s+or\s+trailing\s+whitespace`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  fields = [\"amount \"]\n}\n", ExpectError: regexp.MustCompile(`(?s)must\s+not\s+have\s+leading\s+or\s+trailing\s+whitespace`)},
 		},
 	})
 }
@@ -565,6 +610,8 @@ func TestDecisionDataSources(t *testing.T) {
 			tfresource.TestCheckResourceAttr("data.ledger_decision_provider.p", "version", "1"),
 			tfresource.TestCheckResourceAttr("data.ledger_decision_task.t", "model", "m-9"),
 			tfresource.TestCheckResourceAttr("data.ledger_decision_task.t", "sources.model", "api"),
+			tfresource.TestCheckResourceAttr("data.ledger_decision_task.t", "effective_fields.#", "0"),
+			tfresource.TestCheckResourceAttr("data.ledger_decision_task.t", "effective_fields_by_route.#", "0"),
 			tfresource.TestCheckResourceAttr("data.ledger_decision_consent.c", "fields.#", "2"),
 			tfresource.TestCheckResourceAttr("data.ledger_decision_consents.all", "consents.#", "2"),
 			tfresource.TestCheckResourceAttr("data.ledger_decision_consents.active", "consents.#", "1"),
@@ -600,5 +647,51 @@ func TestDecisionClientPaths(t *testing.T) {
 	}
 	if _, err := c.GetDecisionConsent(context.Background(), "not-an-id"); err == nil {
 		t.Fatal("an invalid consent identifier must be refused before any request")
+	}
+}
+
+// A revoked consent warns on every read and on import, not only when it becomes revoked.
+func TestDecisionConsentWarnsWhileRevoked(t *testing.T) {
+	f := newFakeDecisions()
+	const id = "01J0000000000000000000AAAA"
+	f.consents = append(f.consents, map[string]any{"id": id, "provider": "openai", "purpose": "alerts", "terms": "t", "fields": []string{"amount"}, "attestations": []string{}, "state": "revoked",
+		"granted_by": map[string]any{"kind": "user"}, "granted_at": "2026-11-28T00:00:00Z", "revoked_by": map[string]any{"kind": "user"}, "revoked_at": "2026-11-28T05:00:00Z", "version": 2})
+	srv := httptest.NewServer(withAPIDocument(f))
+	defer srv.Close()
+	c, err := client.New(client.Config{Endpoint: srv.URL, Token: "unit-token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	r := &decisionConsentResource{client: c}
+	var sch resource.SchemaResponse
+	r.Schema(ctx, resource.SchemaRequest{}, &sch)
+	nullState := func() tfsdk.State {
+		return tfsdk.State{Schema: sch.Schema, Raw: tftypes.NewValue(sch.Schema.Type().TerraformType(ctx), nil)}
+	}
+	// The state already says revoked: the second and every later refresh still warns.
+	st := nullState()
+	if d := st.Set(ctx, consentFromAPI(client.DecisionConsent{ID: id, Provider: "openai", Purpose: "alerts", State: "revoked"})); d.HasError() {
+		t.Fatal(d)
+	}
+	for i := 0; i < 2; i++ {
+		resp := &resource.ReadResponse{State: st}
+		r.Read(ctx, resource.ReadRequest{State: st}, resp)
+		if resp.Diagnostics.HasError() || resp.Diagnostics.WarningsCount() != 1 {
+			t.Fatalf("read %d: want one warning, got %v", i+1, resp.Diagnostics)
+		}
+		st = resp.State
+	}
+	imp := &resource.ImportStateResponse{State: nullState()}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: id}, imp)
+	if imp.Diagnostics.HasError() || imp.Diagnostics.WarningsCount() != 1 {
+		t.Fatalf("import: want one warning, got %v", imp.Diagnostics)
+	}
+	// An active consent is silent.
+	f.consents[0]["state"] = "active"
+	resp := &resource.ReadResponse{State: st}
+	r.Read(ctx, resource.ReadRequest{State: st}, resp)
+	if len(resp.Diagnostics) != 0 {
+		t.Fatalf("an active consent must not warn: %v", resp.Diagnostics)
 	}
 }

@@ -112,7 +112,7 @@ func (r *decisionConsentResource) Schema(_ context.Context, _ resource.SchemaReq
 		MarkdownDescription: "The recorded **consent** to send listed fields of your data to one decision provider for one purpose (go-ledger ADR-0060 and ADR-0066). " +
 			"It is a statement by a person, not a setting: Ledger refuses to run a provider for a purpose without an active consent that covers every field sent, and a consent holds no secret.\n\n" +
 			"**A consent is created and revoked, never changed**: every attribute replaces the resource, because widening what may be sent needs a new consent, and a replace revokes the old one and grants a new one. " +
-			"**Destroying the resource revokes the consent** (the record stays in Ledger as history, with who revoked it and when). At most one consent is active per provider and purpose: granting another is refused (`consent_exists`) until the active one is revoked; import it to adopt it.\n\n" +
+			"**Destroying the resource revokes the consent** (the record stays in Ledger as history, with who revoked it and when). At most one consent is active per provider and purpose: granting another is refused (`consent_exists`) until the active one is revoked; import it to adopt it. For the same reason `create_before_destroy` always fails with `consent_exists`: the new consent is granted while the old one is still active, so use the default order (the old one is revoked, then the new one is granted).\n\n" +
 			"`attestations` are the person's own statements about the provider's handling of the data (for openrouter: `no_data_collection`, `zdr_only`). **Ledger cannot verify them**; it records them with the consent and freezes them. Only write one that is true for your account.\n\n" +
 			"Granting and revoking are sensitive writes: the provider must use **the root token of the root account**, and Ledger never allows them through MCP. " +
 			"If the consent is revoked outside Terraform it stays in state as `revoked` with a warning (it is **not** granted again silently); replace it (`terraform apply -replace`) to record a new consent.\n\n" +
@@ -202,11 +202,18 @@ func (r *decisionConsentResource) Read(ctx context.Context, req resource.ReadReq
 		resp.Diagnostics.AddError("Reading the consent failed", consentErrDetail(err))
 		return
 	}
-	if c.State == "revoked" && st.State.ValueString() != "revoked" {
-		resp.Diagnostics.AddWarning("The consent was revoked outside Terraform",
-			"The consent "+c.ID+" for "+c.Provider+" and "+c.Purpose+" is revoked. It stays in state as revoked and is not granted again silently; replace the resource (terraform apply -replace) to record a new consent.")
-	}
+	warnIfRevoked(c, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, consentFromAPI(c))...)
+}
+
+// warnIfRevoked warns whenever the consent is revoked (on every read and on import), not only when it becomes so: it
+// stays in state as revoked and is never granted again silently.
+func warnIfRevoked(c client.DecisionConsent, diags *diag.Diagnostics) {
+	if c.State != "revoked" {
+		return
+	}
+	diags.AddWarning("The consent is revoked",
+		"The consent "+c.ID+" for "+c.Provider+" and "+c.Purpose+" is revoked. It stays in state as revoked and is not granted again silently; replace the resource (terraform apply -replace) to record a new consent.")
 }
 
 // Update is never reached: every writable attribute replaces the resource.
@@ -239,5 +246,6 @@ func (r *decisionConsentResource) ImportState(ctx context.Context, req resource.
 		resp.Diagnostics.AddError("Reading the consent failed", consentErrDetail(err))
 		return
 	}
+	warnIfRevoked(c, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, consentFromAPI(c))...)
 }

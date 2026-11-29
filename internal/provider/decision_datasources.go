@@ -60,6 +60,10 @@ func (d *decisionObjectDataSource) Schema(_ context.Context, _ datasource.Schema
 	for _, m := range s.members {
 		attrs[m.attr] = dsMemberAttribute(m)
 	}
+	if s.effective {
+		attrs["effective_fields"] = schema.ListAttribute{Computed: true, ElementType: types.StringType, MarkdownDescription: effectiveFieldsDoc}
+		attrs["effective_fields_by_route"] = schema.ListAttribute{Computed: true, ElementType: effectiveRouteType, MarkdownDescription: effectiveRoutesDoc}
+	}
 	for _, sec := range s.secrets {
 		attrs[sec.name+"_set"] = schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether `" + sec.name + "` has a value, from any source. The value itself is never shown."}
 		attrs[sec.name+"_set_at"] = schema.StringAttribute{Computed: true, MarkdownDescription: "When the value stored through the API was written, or null."}
