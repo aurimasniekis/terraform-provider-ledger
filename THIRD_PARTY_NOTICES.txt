@@ -3,7 +3,9 @@ Third-party notices for terraform-provider-ledger
 The provider itself is licensed under the Apache License 2.0 (LICENSE). The Go standard library and runtime
 (go1.27.4) are compiled into the provider binary as well; their licence (LICENSE) and patent grant (PATENTS)
 from the Go distribution are reproduced first. The Go modules listed below are compiled into the provider binary
-too; each is reproduced here with its licence text, and with its NOTICE files where it has them, unmodified.
+too; each is reproduced here with its licence text, unmodified, and with its PATENTS and NOTICE files where it has
+them. The patent grants of the golang.org/x and google.golang.org/protobuf modules are reproduced as for the
+standard library. A module with more than one licence file lists each file with its licence.
 Modules under the Mozilla Public License 2.0 (MPL-2.0) are included as required by ADR-0001 section 9. The source
 code of each module at the listed version is available from the Go module proxy (https://proxy.golang.org) and
 from the module's repository.
@@ -65,32 +67,32 @@ infringement, or inducement of patent infringement, then any patent
 rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
-Modules compiled into the provider binary (module@version, licence):
+Modules compiled into the provider binary (module@version, then each licence file with its licence):
 
-  github.com/fatih/color@v1.18.0 MIT
-  github.com/golang/protobuf@v1.5.4 BSD-3-Clause
-  github.com/hashicorp/go-hclog@v1.6.3 MIT
-  github.com/hashicorp/go-plugin@v1.7.0 MPL-2.0
-  github.com/hashicorp/go-uuid@v1.0.3 MPL-2.0
-  github.com/hashicorp/terraform-plugin-framework@v1.19.0 MPL-2.0
-  github.com/hashicorp/terraform-plugin-framework-validators@v0.19.0 MPL-2.0
-  github.com/hashicorp/terraform-plugin-go@v0.31.0 MPL-2.0
-  github.com/hashicorp/terraform-plugin-log@v0.11.0 MPL-2.0
-  github.com/hashicorp/terraform-registry-address@v0.4.0 MPL-2.0
-  github.com/hashicorp/terraform-svchost@v0.2.1 MPL-2.0
-  github.com/hashicorp/yamux@v0.1.2 MPL-2.0
-  github.com/mattn/go-colorable@v0.1.14 MIT
-  github.com/mattn/go-isatty@v0.0.20 MIT
-  github.com/mitchellh/go-testing-interface@v1.14.1 MIT
-  github.com/oklog/run@v1.2.0 Apache-2.0
-  github.com/vmihailenco/msgpack/v5@v5.4.1 BSD-2-Clause
-  github.com/vmihailenco/tagparser/v2@v2.0.0 BSD-2-Clause
-  golang.org/x/net@v0.60.0 BSD-3-Clause
-  golang.org/x/sys@v0.48.0 BSD-3-Clause
-  golang.org/x/text@v0.42.0 BSD-3-Clause
-  google.golang.org/genproto/googleapis/rpc@v0.0.0-20260526163538-3dc84a4a5aaa Apache-2.0
-  google.golang.org/grpc@v1.83.2 Apache-2.0
-  google.golang.org/protobuf@v1.36.11 BSD-3-Clause
+  github.com/fatih/color@v1.18.0  LICENSE.md: MIT
+  github.com/golang/protobuf@v1.5.4  LICENSE: BSD-3-Clause
+  github.com/hashicorp/go-hclog@v1.6.3  LICENSE: MIT
+  github.com/hashicorp/go-plugin@v1.7.0  LICENSE: MPL-2.0
+  github.com/hashicorp/go-uuid@v1.0.3  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-plugin-framework@v1.19.0  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-plugin-framework-validators@v0.19.0  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-plugin-go@v0.31.0  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-plugin-log@v0.11.0  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-registry-address@v0.4.0  LICENSE: MPL-2.0
+  github.com/hashicorp/terraform-svchost@v0.2.1  LICENSE: MPL-2.0
+  github.com/hashicorp/yamux@v0.1.2  LICENSE: MPL-2.0
+  github.com/mattn/go-colorable@v0.1.14  LICENSE: MIT
+  github.com/mattn/go-isatty@v0.0.20  LICENSE: MIT
+  github.com/mitchellh/go-testing-interface@v1.14.1  LICENSE: MIT
+  github.com/oklog/run@v1.2.0  LICENSE: Apache-2.0
+  github.com/vmihailenco/msgpack/v5@v5.4.1  LICENSE: BSD-2-Clause
+  github.com/vmihailenco/tagparser/v2@v2.0.0  LICENSE: BSD-2-Clause
+  golang.org/x/net@v0.60.0  LICENSE: BSD-3-Clause
+  golang.org/x/sys@v0.48.0  LICENSE: BSD-3-Clause
+  golang.org/x/text@v0.42.0  LICENSE: BSD-3-Clause
+  google.golang.org/genproto/googleapis/rpc@v0.0.0-20260526163538-3dc84a4a5aaa  LICENSE: Apache-2.0
+  google.golang.org/grpc@v1.83.2  LICENSE: Apache-2.0
+  google.golang.org/protobuf@v1.36.11  LICENSE: BSD-3-Clause
 
 ================================================================================
 github.com/fatih/color v1.18.0 (LICENSE.md)
@@ -3810,6 +3812,32 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
+golang.org/x/net v0.60.0 (PATENTS)
+================================================================================
+Additional IP Rights Grant (Patents)
+
+"This implementation" means the copyrightable works distributed by
+Google as part of the Go project.
+
+Google hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable (except as stated in this section)
+patent license to make, have made, use, offer to sell, sell, import,
+transfer and otherwise run, modify and propagate the contents of this
+implementation of Go, where such license applies only to those patent
+claims, both currently owned or controlled by Google and acquired in
+the future, licensable by Google that are necessarily infringed by this
+implementation of Go.  This grant does not include claims that would be
+infringed only as a consequence of further modification of this
+implementation.  If you or your agent or exclusive licensee institute or
+order or agree to the institution of patent litigation against any
+entity (including a cross-claim or counterclaim in a lawsuit) alleging
+that this implementation of Go or any code incorporated within this
+implementation of Go constitutes direct or contributory patent
+infringement, or inducement of patent infringement, then any patent
+rights granted to you under this License for this implementation of Go
+shall terminate as of the date such litigation is filed.
+
+================================================================================
 golang.org/x/sys v0.48.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
@@ -3841,6 +3869,32 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
+golang.org/x/sys v0.48.0 (PATENTS)
+================================================================================
+Additional IP Rights Grant (Patents)
+
+"This implementation" means the copyrightable works distributed by
+Google as part of the Go project.
+
+Google hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable (except as stated in this section)
+patent license to make, have made, use, offer to sell, sell, import,
+transfer and otherwise run, modify and propagate the contents of this
+implementation of Go, where such license applies only to those patent
+claims, both currently owned or controlled by Google and acquired in
+the future, licensable by Google that are necessarily infringed by this
+implementation of Go.  This grant does not include claims that would be
+infringed only as a consequence of further modification of this
+implementation.  If you or your agent or exclusive licensee institute or
+order or agree to the institution of patent litigation against any
+entity (including a cross-claim or counterclaim in a lawsuit) alleging
+that this implementation of Go or any code incorporated within this
+implementation of Go constitutes direct or contributory patent
+infringement, or inducement of patent infringement, then any patent
+rights granted to you under this License for this implementation of Go
+shall terminate as of the date such litigation is filed.
+
+================================================================================
 golang.org/x/text v0.42.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
@@ -3870,6 +3924,32 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+golang.org/x/text v0.42.0 (PATENTS)
+================================================================================
+Additional IP Rights Grant (Patents)
+
+"This implementation" means the copyrightable works distributed by
+Google as part of the Go project.
+
+Google hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable (except as stated in this section)
+patent license to make, have made, use, offer to sell, sell, import,
+transfer and otherwise run, modify and propagate the contents of this
+implementation of Go, where such license applies only to those patent
+claims, both currently owned or controlled by Google and acquired in
+the future, licensable by Google that are necessarily infringed by this
+implementation of Go.  This grant does not include claims that would be
+infringed only as a consequence of further modification of this
+implementation.  If you or your agent or exclusive licensee institute or
+order or agree to the institution of patent litigation against any
+entity (including a cross-claim or counterclaim in a lawsuit) alleging
+that this implementation of Go or any code incorporated within this
+implementation of Go constitutes direct or contributory patent
+infringement, or inducement of patent infringement, then any patent
+rights granted to you under this License for this implementation of Go
+shall terminate as of the date such litigation is filed.
 
 ================================================================================
 google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa (LICENSE)
@@ -4330,4 +4410,30 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+google.golang.org/protobuf v1.36.11 (PATENTS)
+================================================================================
+Additional IP Rights Grant (Patents)
+
+"This implementation" means the copyrightable works distributed by
+Google as part of the Go project.
+
+Google hereby grants to You a perpetual, worldwide, non-exclusive,
+no-charge, royalty-free, irrevocable (except as stated in this section)
+patent license to make, have made, use, offer to sell, sell, import,
+transfer and otherwise run, modify and propagate the contents of this
+implementation of Go, where such license applies only to those patent
+claims, both currently owned or controlled by Google and acquired in
+the future, licensable by Google that are necessarily infringed by this
+implementation of Go.  This grant does not include claims that would be
+infringed only as a consequence of further modification of this
+implementation.  If you or your agent or exclusive licensee institute or
+order or agree to the institution of patent litigation against any
+entity (including a cross-claim or counterclaim in a lawsuit) alleging
+that this implementation of Go or any code incorporated within this
+implementation of Go constitutes direct or contributory patent
+infringement, or inducement of patent infringement, then any patent
+rights granted to you under this License for this implementation of Go
+shall terminate as of the date such litigation is filed.
 
