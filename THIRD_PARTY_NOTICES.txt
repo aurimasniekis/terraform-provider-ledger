@@ -87,9 +87,9 @@ Modules compiled into the provider binary (module@version, then each licence fil
   github.com/oklog/run@v1.2.0  LICENSE: Apache-2.0
   github.com/vmihailenco/msgpack/v5@v5.4.1  LICENSE: BSD-2-Clause
   github.com/vmihailenco/tagparser/v2@v2.0.0  LICENSE: BSD-2-Clause
-  golang.org/x/net@v0.60.0  LICENSE: BSD-3-Clause
-  golang.org/x/sys@v0.48.0  LICENSE: BSD-3-Clause
-  golang.org/x/text@v0.42.0  LICENSE: BSD-3-Clause
+  golang.org/x/net@v0.61.0  LICENSE: BSD-3-Clause
+  golang.org/x/sys@v0.49.0  LICENSE: BSD-3-Clause
+  golang.org/x/text@v0.44.0  LICENSE: BSD-3-Clause
   google.golang.org/genproto/googleapis/rpc@v0.0.0-20260526163538-3dc84a4a5aaa  LICENSE: Apache-2.0
   google.golang.org/grpc@v1.83.2  LICENSE: Apache-2.0
   google.golang.org/protobuf@v1.36.11  LICENSE: BSD-3-Clause
@@ -3781,7 +3781,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/net v0.60.0 (LICENSE)
+golang.org/x/net v0.61.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3812,7 +3812,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/net v0.60.0 (PATENTS)
+golang.org/x/net v0.61.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
@@ -3838,7 +3838,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/sys v0.48.0 (LICENSE)
+golang.org/x/sys v0.49.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3869,7 +3869,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/sys v0.48.0 (PATENTS)
+golang.org/x/sys v0.49.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
@@ -3895,7 +3895,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/text v0.42.0 (LICENSE)
+golang.org/x/text v0.44.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3926,7 +3926,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/text v0.42.0 (PATENTS)
+golang.org/x/text v0.44.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
