@@ -174,7 +174,7 @@ func apiTokenHint(err error) string {
 	case client.HasCode(err, client.CodeRootTokenRequired):
 		return err.Error() + " Revoking a root token needs the root token of the root account; configure the provider with that token for this change."
 	case client.HasCode(err, "forbidden"):
-		return err.Error() + " Creating an API token with a token needs the root token of the root account (create it on the Ledger host with `ledger token create --create administrator --root`), " +
+		return err.Error() + " Creating an API token with a token needs the root token of the root account (create it on the Ledger host, with `ledger serve` stopped, using `ledger token create --create administrator --root admin`), " +
 			"and every requested grant must be held by it."
 	}
 	return err.Error()

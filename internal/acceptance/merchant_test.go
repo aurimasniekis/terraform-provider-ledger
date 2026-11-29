@@ -44,6 +44,7 @@ resource "ledger_category" "groceries" {
   name = "Groceries"
 }
 
+# No ordering edge: destroying the label assignment leaves a removal record, which does not block deleting the merchant.
 resource "ledger_label" "reviewed" {
   name = "Reviewed"
 }

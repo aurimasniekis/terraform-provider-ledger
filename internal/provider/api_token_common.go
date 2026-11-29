@@ -12,7 +12,7 @@ import (
 
 // apiTokenGrantNote is the access note shared by the token resource and data sources.
 const apiTokenGrantNote = "Reading token metadata needs an API token with the `tokens:read` grant; revoking needs `tokens:write`. " +
-	"**Creating a token needs the root token of the root account** (the first user, normally created with `ledger token create --create administrator --root` on the Ledger host): " +
+	"**Creating a token needs the root token of the root account** (the first user, normally created on the Ledger host with `ledger token create --create administrator --root admin`, with `ledger serve` stopped): " +
 	"Ledger refuses `POST /auth/tokens` for any other API token with 403 `forbidden`. Revoking a root token needs the root token too (`root_token_required`)."
 
 // apiTokenReadHint names the grant a read needs when Ledger refuses it with 403. It formats only the API error, which never carries the secret.
