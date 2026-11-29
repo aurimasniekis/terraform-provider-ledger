@@ -209,7 +209,7 @@ var decisionSpecs = []settingsSpec{
 					"With `auto_apply` on, a suggestion is applied automatically only when it has a choice and its confidence is at least this floor; otherwise it waits for review. "+
 					"It is a string (quote it: Terraform would turn an unquoted number into text through a float), compared exactly by Ledger. Leaving it out keeps Ledger's value (the default unless configured elsewhere); the `ledger_decision_task` data source shows the effective value. "+
 					"It has no effect for tasks that do not allow `auto_apply`.",
-				true, `^(0\.[0-9]{1,6}|1(\.0{1,6})?)$`, "must be an exact decimal above 0 and at most 1 with up to 6 decimals, such as \"0.90\" (a string, not a number)"),
+				true, `^(0\.([1-9][0-9]{0,5}|0[1-9][0-9]{0,4}|00[1-9][0-9]{0,3}|0{3}[1-9][0-9]{0,2}|0{4}[1-9][0-9]?|0{5}[1-9])|1(\.0{1,6})?)$`, "must be an exact decimal above 0 and at most 1 with up to 6 decimals, such as \"0.90\" (a string, not a number)"),
 			noPaddingList(mList("fields", "fields", "The fields the task may send to its provider, from description, amount, currency, booking_date, merchant_name and candidate_names. Empty means the provider's default; see `effective_fields` for what is sent. An entry must not have leading or trailing whitespace.", true)),
 			mList("fallback", "fallback", "Explicit fallback routes, `provider:model` entries tried in order only after an outage. Empty means no fallback; each needs its own consent and key.", true),
 		},

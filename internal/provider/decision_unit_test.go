@@ -145,7 +145,7 @@ func (f *fakeDecisions) valid(o string, merged map[string]any) string {
 			return "the provider has no key"
 		}
 	}
-	if s, _ := merged["auto_apply_min_confidence"].(string); !regexp.MustCompile(`^(0\.[0-9]{1,6}|1(\.0{1,6})?)$`).MatchString(s) {
+	if s, _ := merged["auto_apply_min_confidence"].(string); !regexp.MustCompile(`^(0\.([1-9][0-9]{0,5}|0[1-9][0-9]{0,4}|00[1-9][0-9]{0,3}|0{3}[1-9][0-9]{0,2}|0{4}[1-9][0-9]?|0{5}[1-9])|1(\.0{1,6})?)$`).MatchString(s) {
 		return "validation_failed: decisions.tasks.<task>.auto_apply_min_confidence"
 	}
 	if merged["auto_apply"] == true && o != "decision-tasks/categorisation" {
@@ -522,6 +522,8 @@ func TestDecisionTaskRulesFromLedgerSurface(t *testing.T) {
 			// Ledger refuses a fields entry with leading or trailing whitespace; so does the provider, before any request.
 			// The floor is an exact decimal string in (0, 1] with up to 6 decimals; 0, 1.5, an empty, long or padded string are refused at plan time.
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0.0\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
+			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0.000000\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"1.5\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
 			{Config: "resource \"ledger_decision_task\" \"a\" {\n  name = \"alerts\"\n  auto_apply_min_confidence = \"0.1234567\"\n}\n", ExpectError: regexp.MustCompile(`(?s)exact\s+decimal`)},
@@ -770,6 +772,27 @@ func TestDecisionTaskAutoApplyMinConfidence(t *testing.T) {
 			)},
 			{Config: cfg("  auto_apply = true\n  auto_apply_min_confidence = \"1\"\n"), Check: tfresource.TestCheckResourceAttr("ledger_decision_task.c", "auto_apply_min_confidence", "1")},
 			{ResourceName: "ledger_decision_task.c", ImportState: true, ImportStateId: "categorisation", ImportStateVerify: true},
+		},
+	})
+}
+
+// Removing the floor after it was set resets it: null is sent, the resource no longer holds it, the data source shows
+// Ledger's default and the next plan is empty.
+func TestDecisionTaskAutoApplyMinConfidenceRemoval(t *testing.T) {
+	_, factories := newFakeDecisionsProvider(t)
+	cfg := func(extra string) string {
+		return "resource \"ledger_decision_task\" \"c\" {\n  name = \"categorisation\"\n  auto_apply = true\n" + extra + "}\n" +
+			"data \"ledger_decision_task\" \"c\" {\n  name = \"categorisation\"\n  depends_on = [ledger_decision_task.c]\n}\n"
+	}
+	tfresource.UnitTest(t, tfresource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		Steps: []tfresource.TestStep{
+			{Config: cfg("  auto_apply_min_confidence = \"0.85\"\n"), Check: tfresource.TestCheckResourceAttr("data.ledger_decision_task.c", "auto_apply_min_confidence", "0.85")},
+			{Config: cfg(""), Check: tfresource.ComposeAggregateTestCheckFunc(
+				tfresource.TestCheckNoResourceAttr("ledger_decision_task.c", "auto_apply_min_confidence"),
+				tfresource.TestCheckResourceAttr("data.ledger_decision_task.c", "auto_apply_min_confidence", "0.90"),
+			)},
+			{Config: cfg(""), PlanOnly: true},
 		},
 	})
 }
