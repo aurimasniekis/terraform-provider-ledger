@@ -4,7 +4,7 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
-## [0.1.0] - TBD
+## [0.1.0] - 2026-11-29
 
 First release: the initial build of the provider for [Ledger](https://github.com/aurimasniekis/go-ledger), released from its own repository.
 
