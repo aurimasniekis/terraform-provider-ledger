@@ -1,7 +1,7 @@
 Third-party notices for terraform-provider-ledger
 
 The provider itself is licensed under the Apache License 2.0 (LICENSE). The Go standard library and runtime
-(go1.27.4) are compiled into the provider binary as well; their licence (LICENSE) and patent grant (PATENTS)
+(go1.27.5) are compiled into the provider binary as well; their licence (LICENSE) and patent grant (PATENTS)
 from the Go distribution are reproduced first. The Go modules listed below are compiled into the provider binary
 too; each is reproduced here with its licence text, unmodified, and with its PATENTS and NOTICE files where it has
 them. The patent grants of the golang.org/x and google.golang.org/protobuf modules are reproduced as for the
@@ -11,7 +11,7 @@ code of each module at the listed version is available from the Go module proxy 
 from the module's repository.
 
 ================================================================================
-Go standard library and runtime (go1.27.4): LICENSE
+Go standard library and runtime (go1.27.5): LICENSE
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -42,7 +42,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-Go standard library and runtime (go1.27.4): PATENTS
+Go standard library and runtime (go1.27.5): PATENTS
 ================================================================================
 Additional IP Rights Grant (Patents)
 
@@ -87,9 +87,9 @@ Modules compiled into the provider binary (module@version, then each licence fil
   github.com/oklog/run@v1.2.0  LICENSE: Apache-2.0
   github.com/vmihailenco/msgpack/v5@v5.4.1  LICENSE: BSD-2-Clause
   github.com/vmihailenco/tagparser/v2@v2.0.0  LICENSE: BSD-2-Clause
-  golang.org/x/net@v0.61.0  LICENSE: BSD-3-Clause
-  golang.org/x/sys@v0.49.0  LICENSE: BSD-3-Clause
-  golang.org/x/text@v0.44.0  LICENSE: BSD-3-Clause
+  golang.org/x/net@v0.64.0  LICENSE: BSD-3-Clause
+  golang.org/x/sys@v0.50.0  LICENSE: BSD-3-Clause
+  golang.org/x/text@v0.45.0  LICENSE: BSD-3-Clause
   google.golang.org/genproto/googleapis/rpc@v0.0.0-20260526163538-3dc84a4a5aaa  LICENSE: Apache-2.0
   google.golang.org/grpc@v1.83.2  LICENSE: Apache-2.0
   google.golang.org/protobuf@v1.36.11  LICENSE: BSD-3-Clause
@@ -3781,7 +3781,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/net v0.61.0 (LICENSE)
+golang.org/x/net v0.64.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3812,7 +3812,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/net v0.61.0 (PATENTS)
+golang.org/x/net v0.64.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
@@ -3838,7 +3838,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/sys v0.49.0 (LICENSE)
+golang.org/x/sys v0.50.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3869,7 +3869,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/sys v0.49.0 (PATENTS)
+golang.org/x/sys v0.50.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
@@ -3895,7 +3895,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/text v0.44.0 (LICENSE)
+golang.org/x/text v0.45.0 (LICENSE)
 ================================================================================
 Copyright 2009 The Go Authors.
 
@@ -3926,7 +3926,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/text v0.44.0 (PATENTS)
+golang.org/x/text v0.45.0 (PATENTS)
 ================================================================================
 Additional IP Rights Grant (Patents)
 
