@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`92a9c06e527db204945a5a5702a4101dbc70737c`** (API 1.0.0, **175 operations on 127 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) has since moved to go-ledger `a9ed8201f45389457167cfc7fb019bf98840b6ec` (the merchant delete no longer counts label removals; no operation was added, API 1.0.0), and was the same commit as the inventory's until then (the move from `99a3d6a`, ADR-0017 addendum, added `GET /payment-matching/runs/latest`; TS1 first moved it to `86edd2a`, ADR-0016; TS3 to `ee39ebf`, ADR-0017, on which TS2 relies, ADR-0018; TS4 to `120a12b`, which descends from `ee39ebf`, ADR-0019; this change to `92a9c06`, which descends from `120a12b`, with the bank read endpoints and purge evidence of go-ledger ADR-0081 and ADR-0082). The pin moves only by a reviewed
+`cfc2a2b358bdbb0818e904e817a8a4cf32221f85`** (API 1.0.0, **190 operations on 137 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit. It moved there for provider release 0.1.1; before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added since are classified in the index (Decision 8); the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -118,6 +118,13 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 7. **Bank read endpoints and purge (go-ledger 92a9c06).** go-ledger serves `GET /bank-accounts`, `GET /bank-accounts/{id}`, `GET /bank-accounts/{id}/balances`, `GET /transactions` and `GET /transactions/{id}`. They are bank facts, read-only and never declared, so they are exceptions with the bank-fact reason, the same as the bank-sourced facts already in the table; no resource or data source is added for them. The purge (`ledger purge connection`, go-ledger ADR-0082) is host-only and adds no operation. The review decisions and merchant annotations that were exceptions because the API had no transaction list stay exceptions: `GET /transactions` now lists bank facts, but a person's review decision is an action on a queue, not state a configuration converges. That the review actions stay exceptions is the maintainers' decision, and it applies until the operator decides otherwise. Whether a configuration may reference a bank transaction is an operator decision and is not taken here.
 
+8. **Operations added up to go-ledger `cfc2a2b`.** The release of provider 0.1.1 changes no resource or data source, so none of the new operations is covered by it. Three kinds:
+   - **Exceptions under reasons already in this record:** `POST /payment-matches/{id}/unreject` (review action, Decision 7), `POST /auth/sessions/end-others` (session action), `GET`, `PUT` and `DELETE /transactions/{id}/transfer-mark` (a person's decision over one bank transaction, Decision 7) and `GET /transactions/counts` (a count of bank facts).
+   - **Gaps in user-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`). Follow-up, not yet assigned.
+   - **Gaps in read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`. Follow-up, not yet assigned.
+
+   Existing operations gained no request member, so what the resources write is unchanged. Several responses gained members that no data source exposes yet (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook).
+
 ## Follow-up work (one worker each)
 
 - **F1** `ledger_user` and `ledger_user_password` (write-only) with data sources; destroy disables. Done: ADR-0014.
@@ -138,7 +145,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `92a9c06e527db204945a5a5702a4101dbc70737c`: **175 operations on 127 paths**. One row per
+Derived against go-ledger `work` at `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`: **190 operations on 137 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -318,6 +325,21 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /alerts` | read-only data sources over the alerts: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `GET /alerts/{id}` | read-only data sources over the alerts: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `POST /alerts/{id}/dismiss` | a person's action on an alert, not state to converge | exception |
+| `POST /auth/sessions/end-others` | session: ends the signed-in person's other browser sessions; an action on transient state, not configuration | exception |
+| `POST /payment-matches/{id}/unreject` | review workflow: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `GET /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
+| `PUT /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
+| `DELETE /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
+| `GET /transactions/counts` | a count of imported bank transactions: bank facts, like `GET /transactions` (see Decision 7) | exception |
+| `GET /bank-account-purposes` | account purposes and their counting settings: a resource and data source wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `PUT /bank-account-purposes/{purpose}` | whether a purpose counts toward the outlook balance, a setting: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `DELETE /bank-account-purposes/{purpose}` | reset of that setting, with the resource; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /bank-accounts/{id}/purpose` | the person's purpose choice for a bank account: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `PUT /bank-accounts/{id}/purpose` | the person's purpose choice for a bank account: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `DELETE /bank-accounts/{id}/purpose` | reset of that choice, with the resource; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /attention` | read-only data source over the attention counts: **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /cash-flow` | read-only data source over money in and out per month: **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /payment-matches/counts` | read-only data source over the match counts: **not yet assigned to a task; control to decide** | follow-up unassigned |
 
 ## Consequences
 
