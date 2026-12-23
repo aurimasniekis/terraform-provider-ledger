@@ -4,6 +4,26 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+## [0.1.1] - TBD
+
+A security release: the provider is rebuilt with a newer Go and updated dependencies. No resource, data source or attribute changes.
+
+### Security
+
+- **Go 1.27.5:** `go.mod` requires Go 1.27.5 and release builds use it. It fixes four standard-library vulnerabilities that `govulncheck` reported as reachable from the provider's code on Go 1.27.4: GO-2026-7052 (CPU use when `ReverseProxy` forwards many trailers; reported through the HTTP/2 code), GO-2026-7051 (CPU use in IDNA processing in `net/http`), GO-2026-7049 (an HTTPS proxy HTTP/2 connection pooled under the target's authority) and GO-2026-7038 (memory use from unused JSON errors in `encoding/json`).
+- **Dependencies:** `golang.org/x/net` 0.64.0 (the module fixes for GO-2026-7052 and GO-2026-7051), `golang.org/x/text` 0.45.0 and the other `golang.org/x` updates they need. `THIRD_PARTY_NOTICES.txt` follows.
+- The release workflow imports the signing key with `crazy-max/ghaction-import-gpg` 7.1.0.
+
+### Changed
+
+- The acceptance suite runs against go-ledger `cfc2a2b` (API 1.0.0), and its merchant destroy test is deterministic.
+
+### Known limitations
+
+- **Newer Ledger API operations are not covered** ([ADR-0005](docs/decisions/0005-coverage-inventory.md), Decision 8). Not yet managed: the account purpose of a bank account and whether a purpose counts toward the outlook balance. No data source yet for the attention counts, cash flow or payment match counts. Un-reject, own-transfer marks and ending other sessions stay outside Terraform as a person's actions.
+- **New response fields are not exposed** by the data sources. The description of `ledger_outlook`'s `accounts[].not_counted_reason` does not list the newer values `purpose_not_counted` and `owed`; the value itself is passed through.
+- The other limitations of 0.1.0 still apply, except that the tested Ledger commit is the one above.
+
 ## [0.1.0] - 2026-11-29
 
 First release: the initial build of the provider for [Ledger](https://github.com/aurimasniekis/go-ledger), released from its own repository.
@@ -24,5 +44,6 @@ First release: the initial build of the provider for [Ledger](https://github.com
 - **No live Ledger deployment, Terraform Registry listing or signed release has been exercised.** The first signed release and Registry publication are operator steps ([RELEASING.md](RELEASING.md)).
 - No SBOM is published with the release archives yet ([ADR-0003](docs/decisions/0003-release-workflow.md)).
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-ledger/releases/tag/v0.1.0
