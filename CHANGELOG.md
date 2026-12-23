@@ -4,7 +4,7 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
-## [0.1.1] - TBD
+## [0.1.1] - 2026-12-23
 
 A security release: the provider is rebuilt with a newer Go and updated dependencies. No resource, data source or attribute changes.
 
@@ -21,8 +21,8 @@ A security release: the provider is rebuilt with a newer Go and updated dependen
 ### Known limitations
 
 - **Newer Ledger API operations are not covered** ([ADR-0005](docs/decisions/0005-coverage-inventory.md), Decision 8). Not yet managed: the account purpose of a bank account and whether a purpose counts toward the outlook balance. No data source yet for the attention counts, cash flow or payment match counts. Un-reject, own-transfer marks and ending other sessions stay outside Terraform as a person's actions.
-- **New response fields are not exposed** by the data sources. The description of `ledger_outlook`'s `accounts[].not_counted_reason` does not list the newer values `purpose_not_counted` and `owed`; the value itself is passed through.
-- The other limitations of 0.1.0 still apply, except that the tested Ledger commit is the one above.
+- **New response fields are not exposed** by the data sources. The description of `ledger_outlook`'s `accounts[].not_counted_reason` does not list the newer values `purpose_not_counted` and `owed`; the value itself is passed through. Since Ledger 0.1.1, the outlook's `currencies[].balance` and `balance_less_still_due` count only accounts whose purpose counts toward the balance (day-to-day by default), and never credit cards or loans.
+- The other limitations of 0.1.0 still apply, except that the tested Ledger commit is the one above and that v0.1.0 has since been published as a signed GitHub release. The provider is not listed on the Terraform Registry yet.
 
 ## [0.1.0] - 2026-11-29
 
