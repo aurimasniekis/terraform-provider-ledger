@@ -10,11 +10,13 @@ import (
 
 // TestReviewDataSourcesAndResponseMembers reads the views of ADR-0021, and the members added to existing data sources,
 // from a local Ledger that has a connected (fake) bank with two transactions, a commitment with a manual payment, and
-// organisation records. The pinned Ledger raises no alert or suggestion without outside services, so those two are
-// only listed here (their decoding is covered by the unit tests).
+// organisation records. The fake bank's consent ends in five days, so Ledger raises a consent_expiring alert at the first
+// refresh, which both alert data sources read. A suggestion needs a model, so suggestions are only listed here (their
+// decoding is covered by the unit tests).
 func TestReviewDataSourcesAndResponseMembers(t *testing.T) {
 	s, c := userFixture(t)
-	current, _ := connectFakeBank(t, s, c)
+	ends := time.Now().UTC().AddDate(0, 0, 5)
+	current, _ := connectBank(t, s, c, &fakeBank{validUntil: ends.Format(time.RFC3339)})
 	month := time.Now().UTC().Format("2006-01")
 	cfg := fmt.Sprintf(`
 resource "ledger_commitment" "rent" {
@@ -85,7 +87,13 @@ data "ledger_attention" "now" {
 }
 data "ledger_cash_flow" "now" {}
 data "ledger_payment_match_counts" "all" {}
-data "ledger_alerts" "all" {}
+data "ledger_alerts" "all" {
+  state = ["open"]
+  kind  = ["consent_expiring"]
+}
+data "ledger_alert" "consent" {
+  id = data.ledger_alerts.all.items[0].id
+}
 data "ledger_suggestions" "all" {}
 `, month)
 	resource.Test(t, resource.TestCase{
@@ -98,7 +106,17 @@ data "ledger_suggestions" "all" {}
 			resource.TestCheckResourceAttr("data.ledger_cash_flow.now", "currencies.0.money_in.amount", "2000.00"),
 			resource.TestCheckResourceAttr("data.ledger_cash_flow.now", "currencies.0.money_out.amount", "12.50"),
 			resource.TestCheckResourceAttrSet("data.ledger_payment_match_counts.all", "to_review"),
-			resource.TestCheckResourceAttrSet("data.ledger_alerts.all", "items.#"),
+			resource.TestCheckResourceAttr("data.ledger_attention.now", "connections.consent_expiring", "1"),
+			resource.TestCheckResourceAttr("data.ledger_alerts.all", "items.#", "1"),
+			resource.TestCheckResourceAttr("data.ledger_alerts.all", "items.0.kind", "consent_expiring"),
+			resource.TestCheckResourceAttr("data.ledger_alerts.all", "items.0.object_type", "bank_connection"),
+			resource.TestCheckResourceAttrPair("data.ledger_alerts.all", "items.0.object_id", "data.ledger_bank_connections.all", "items.0.id"),
+			resource.TestCheckResourceAttr("data.ledger_alert.consent", "kind", "consent_expiring"),
+			resource.TestCheckResourceAttr("data.ledger_alert.consent", "state", "open"),
+			resource.TestCheckResourceAttr("data.ledger_alert.consent", "facts", fmt.Sprintf(`{"expires_on":"%s"}`, ends.Format(time.DateOnly))),
+			resource.TestCheckResourceAttrPair("data.ledger_alert.consent", "message", "data.ledger_alerts.all", "items.0.message"),
+			resource.TestCheckResourceAttrPair("data.ledger_alert.consent", "object_id", "data.ledger_alerts.all", "items.0.object_id"),
+			resource.TestCheckNoResourceAttr("data.ledger_alert.consent", "closed_at"),
 			resource.TestCheckResourceAttr("data.ledger_suggestions.all", "items.#", "0"),
 			resource.TestCheckResourceAttrSet("data.ledger_me.me", "reporting.today"),
 			resource.TestCheckResourceAttr("data.ledger_category.home", "used_by", "0"),

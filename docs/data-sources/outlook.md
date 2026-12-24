@@ -58,7 +58,7 @@ Read-Only:
 - `id` (String) The account identifier.
 - `institution` (String) The institution (bank-sourced).
 - `name` (String) The account name (bank-sourced).
-- `not_counted_reason` (String) Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose is set not to count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.
+- `not_counted_reason` (String) Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose does not count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.
 - `provider_account_type` (String) The bank's account-type code, or null.
 - `purpose` (String) The effective account purpose.
 - `purpose_source` (String) user, provider or not_read.

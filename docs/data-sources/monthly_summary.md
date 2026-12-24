@@ -3,12 +3,12 @@
 page_title: "ledger_monthly_summary Data Source - ledger"
 subcategory: ""
 description: |-
-  These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.
+  These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend. The bank's description text of a matched payment is left out, so that it is not copied into the Terraform state; ledger_payment_matches gives it (with the banking:read grant) and says what that means for the state.
 ---
 
 # ledger_monthly_summary (Data Source)
 
-These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.
+These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend. The bank's description text of a matched payment is **left out**, so that it is not copied into the Terraform state; `ledger_payment_matches` gives it (with the `banking:read` grant) and says what that means for the state.
 
 ## Example Usage
 
@@ -58,7 +58,7 @@ Read-Only:
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `deferral` (String) The deferral plan of the occurrence as the API's JSON, or null.
 - `due_date` (String) The due date, YYYY-MM-DD.
-- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds the bank's own facts. (see [below for nested schema](#nestedatt--carried_in--evidence))
+- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text. (see [below for nested schema](#nestedatt--carried_in--evidence))
 - `id` (String) The occurrence identifier. Ledger derives occurrences from commitments and may recreate them.
 - `month` (String) The month it falls in, YYYY-MM.
 - `paid` (Attributes) When and on what evidence it was paid, or null unless the status is paid. (see [below for nested schema](#nestedatt--carried_in--paid))
@@ -101,9 +101,8 @@ Read-Only:
 
 Read-Only:
 
-- `bank_text_redacted` (Boolean) True when no bank text is shown.
+- `bank_text_redacted` (Boolean) Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.
 - `booking_date` (String) Or null.
-- `description` (String) The bank's text, or null when not shown.
 - `purged_at` (String) When the bank evidence was purged, or null.
 - `source` (String) Always bank.
 - `transaction_id` (String) The transaction, or null when purged.
@@ -240,7 +239,7 @@ Read-Only:
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `deferral` (String) The deferral plan of the occurrence as the API's JSON, or null.
 - `due_date` (String) The due date, YYYY-MM-DD.
-- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds the bank's own facts. (see [below for nested schema](#nestedatt--items--evidence))
+- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text. (see [below for nested schema](#nestedatt--items--evidence))
 - `id` (String) The occurrence identifier. Ledger derives occurrences from commitments and may recreate them.
 - `month` (String) The month it falls in, YYYY-MM.
 - `paid` (Attributes) When and on what evidence it was paid, or null unless the status is paid. (see [below for nested schema](#nestedatt--items--paid))
@@ -283,9 +282,8 @@ Read-Only:
 
 Read-Only:
 
-- `bank_text_redacted` (Boolean) True when no bank text is shown.
+- `bank_text_redacted` (Boolean) Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.
 - `booking_date` (String) Or null.
-- `description` (String) The bank's text, or null when not shown.
 - `purged_at` (String) When the bank evidence was purged, or null.
 - `source` (String) Always bank.
 - `transaction_id` (String) The transaction, or null when purged.

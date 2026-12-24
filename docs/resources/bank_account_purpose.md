@@ -4,7 +4,7 @@ page_title: "ledger_bank_account_purpose Resource - ledger"
 subcategory: ""
 description: |-
   Your choice of what one imported bank account is for. It is your word, kept apart from the bank's facts: the bank's account type is never changed, an import never touches the choice, and it follows the account across a reconnect. The purpose decides whether the account's balance is in the outlook's balance, as set by ledger_bank_account_purpose_counting.
-  The account is imported from your bank, so Terraform neither creates nor deletes it: the identifier is in the accounts of the ledger_bank_connections data source. Creating takes over the account's purpose, replacing a choice made in the UI. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside Terraform is created again. Destroying removes the choice, so the default for the bank's account type applies; use terraform state rm to stop managing it without changing anything.
+  The account is imported from your bank, so Terraform neither creates nor deletes it: the identifier is in the accounts of the ledger_bank_connections data source. Creating takes over the account's purpose, replacing a choice made in the UI. Declare one resource per account: two for the same account overwrite each other (the last one wins), and in one apply the second can fail with precondition_required. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside Terraform is created again. Destroying removes the choice, so the default for the bank's account type applies; use terraform state rm to stop managing it without changing anything. Destroying can change the outlook's balance.
   Writing needs the connections:write grant and reading connections:read. Import with the account identifier, for an account that has a choice: terraform import ledger_bank_account_purpose.example <account_id>.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 Your choice of what one imported bank account is for. It is **your word, kept apart from the bank's facts**: the bank's account type is never changed, an import never touches the choice, and it follows the account across a reconnect. The purpose decides whether the account's balance is in the outlook's balance, as set by `ledger_bank_account_purpose_counting`.
 
-The account is imported from your bank, so Terraform neither creates nor deletes it: the identifier is in the `accounts` of the `ledger_bank_connections` data source. **Creating takes over** the account's purpose, replacing a choice made in the UI. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside Terraform is created again. **Destroying removes the choice**, so the default for the bank's account type applies; use `terraform state rm` to stop managing it without changing anything.
+The account is imported from your bank, so Terraform neither creates nor deletes it: the identifier is in the `accounts` of the `ledger_bank_connections` data source. **Creating takes over** the account's purpose, replacing a choice made in the UI. Declare **one resource per account**: two for the same account overwrite each other (the last one wins), and in one apply the second can fail with `precondition_required`. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside Terraform is created again. **Destroying removes the choice**, so the default for the bank's account type applies; use `terraform state rm` to stop managing it without changing anything. Destroying can change the outlook's balance.
 
 Writing needs the `connections:write` grant and reading `connections:read`. Import with the account identifier, for an account that has a choice: `terraform import ledger_bank_account_purpose.example <account_id>`.
 
@@ -23,9 +23,18 @@ data "ledger_bank_connections" "active" {
   status = "active"
 }
 
+# Select the account by its name: the order of connections and accounts is not something to rely on.
+locals {
+  savings_account_ids = flatten([
+    for connection in data.ledger_bank_connections.active.items : [
+      for account in connection.accounts : account.id if account.name == "Savings account"
+    ]
+  ])
+}
+
 # The account is imported from your bank; this only records what it is for.
 resource "ledger_bank_account_purpose" "savings" {
-  account_id = data.ledger_bank_connections.active.items[0].accounts[0].id
+  account_id = one(local.savings_account_ids) # fails when two accounts have this name
   purpose    = "savings"
 }
 ```

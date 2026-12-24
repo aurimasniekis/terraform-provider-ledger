@@ -20,9 +20,14 @@ The alerts and suggestions reads were also still open in [ADR-0005](0005-coverag
 4. **New members are added to data sources only**, not to resources: values such as usage counts, last sign-in or the next
    due date change without any change of configuration, and on a resource they would be noise in every plan.
 5. **Caller-dependent members are not exposed** (see ADR-0005, "Waiting for the next Ledger release").
+6. **An upgrade does not start writing the bank's raw text into existing state.** `ledger_monthly_summary` existed
+   before and its users did not ask for transaction text, so `items[].evidence[].bank.description` is not exposed.
+   `bank_text_redacted` is kept. Who wants the text reads `ledger_payment_matches`, which documents it.
+7. **The alert data sources say what reaches state:** a `commitment_amount_changed` alert carries the amount of the
+   matched bank payment in `facts` and `message`.
 
 ## Consequences
 
 - The new operations need a Ledger release that serves them; the provider is tested against v0.1.3 only.
-- The acceptance suite cannot produce an alert or a suggestion without outside services; their decoding is covered by
-  unit tests with canned answers.
+- The acceptance suite raises a `consent_expiring` alert with its stand-in bank and reads it with both alert data
+  sources. The other alert kinds, and suggestions, which need a model, are covered by unit tests with canned answers.

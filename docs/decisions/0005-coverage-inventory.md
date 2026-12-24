@@ -124,7 +124,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
    - **User-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`), covered since ADR-0020.
    - **Read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`, with the alerts and suggestions that were also open, are data sources since ADR-0021.
 
-   Existing operations gained no request member, so what the resources write is unchanged. Several responses gained members that no data source exposes yet (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook).
+   Existing operations gained no request member, so what the resources write is unchanged. Several responses also gained members (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook); the data sources expose them since ADR-0021, with two omissions: the members that depend on the caller (see "Waiting for the next Ledger release") and the bank's description text in the evidence of the monthly summary, which would reach existing users' state by an upgrade alone (`ledger_payment_matches` gives it).
 
 ## Follow-up work (one worker each)
 

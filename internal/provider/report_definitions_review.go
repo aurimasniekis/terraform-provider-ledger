@@ -7,6 +7,10 @@ func modelRef(d string) node {
 	return obj(d, f("provider", rstr("The model provider.")), f("model", rstr("The model.")), f("label", rstr("provider/model, the text to show after \"suggested by\".")))
 }
 
+// alertStateNote is the state note of the alert data sources: an alert can quote a matched bank payment.
+const alertStateNote = " A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. " +
+	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly."
+
 func alertNode() node {
 	return obj("An alert Ledger raised itself. message is Ledger's own wording; model_text is optional wording a model wrote, never a replacement.",
 		f("id", rstr("The alert identifier.")), f("kind", rstr("consent_expiring, commitment_amount_changed or unmatched_overdue.")),
@@ -110,7 +114,7 @@ var reviewReports = []report{
 	},
 	{
 		typeName: "alerts", path: "/alerts", paged: true,
-		desc: "In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the `decisions:read` grant.",
+		desc: "In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the `decisions:read` grant." + alertStateNote,
 		inputs: []input{
 			{name: "state", param: "state", kind: inStrList, desc: "Only these states: open, dismissed or resolved."},
 			{name: "kind", param: "kind", kind: inStrList, desc: "Only these kinds."},
@@ -120,7 +124,7 @@ var reviewReports = []report{
 	},
 	{
 		typeName: "alert", path: "/alerts/{id}",
-		desc:   "One in-app alert. Needs the `decisions:read` grant.",
+		desc:   "One in-app alert. Needs the `decisions:read` grant." + alertStateNote,
 		inputs: []input{{name: "id", required: true, isID: true, desc: "The alert identifier (a ULID)."}},
 		out:    without(alertNode().fields, "id"),
 	},

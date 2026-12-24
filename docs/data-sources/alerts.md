@@ -3,12 +3,12 @@
 page_title: "ledger_alerts Data Source - ledger"
 subcategory: ""
 description: |-
-  In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the decisions:read grant.
+  In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the decisions:read grant. A commitment_amount_changed alert carries the amount of the matched bank payment in facts and message. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
 ---
 
 # ledger_alerts (Data Source)
 
-In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the `decisions:read` grant.
+In-app alerts, oldest first. Dismissing one is your decision in Ledger. Needs the `decisions:read` grant. A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
 
 ## Example Usage
 

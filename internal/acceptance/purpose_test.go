@@ -24,6 +24,15 @@ import (
 type fakeBank struct {
 	mu    sync.Mutex
 	state string // the consent state Ledger sent with POST /auth
+	// validUntil is when the consent ends (RFC 3339); far in the future when empty.
+	validUntil string
+}
+
+func (f *fakeBank) consentEnd() string {
+	if f.validUntil == "" {
+		return "2099-01-01T00:00:00Z"
+	}
+	return f.validUntil
 }
 
 func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -52,10 +61,10 @@ func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(map[string]any{"url": "https://auth.bank.example/start", "authorization_id": "synthetic-authorization"})
 	case r.Method == http.MethodPost && p == "/sessions":
 		send(map[string]any{"session_id": "synthetic-session", "accounts": []any{account("uid-current"), account("uid-savings")},
-			"access": map[string]any{"valid_until": "2099-01-01T00:00:00Z"}})
+			"access": map[string]any{"valid_until": f.consentEnd()}})
 	case strings.HasPrefix(p, "/sessions/"):
 		send(map[string]any{"status": "AUTHORIZED", "accounts": []string{"uid-current", "uid-savings"},
-			"access": map[string]any{"valid_until": "2099-01-01T00:00:00Z"}})
+			"access": map[string]any{"valid_until": f.consentEnd()}})
 	case strings.HasSuffix(p, "/details"):
 		send(account(strings.Split(p, "/")[2]))
 	case strings.HasSuffix(p, "/balances"):
@@ -85,8 +94,13 @@ func bankTransactions(uid string) []any {
 // the person's (ADR-0005).
 func connectFakeBank(t *testing.T, s *ledgertest.Server, c *client.Client) (current, savings string) {
 	t.Helper()
+	return connectBank(t, s, c, &fakeBank{})
+}
+
+// connectBank is connectFakeBank with a fake bank the test has set up.
+func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+	t.Helper()
 	ctx := context.Background()
-	bank := &fakeBank{}
 	srv := httptest.NewServer(bank)
 	t.Cleanup(srv.Close)
 	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback"}); err != nil {

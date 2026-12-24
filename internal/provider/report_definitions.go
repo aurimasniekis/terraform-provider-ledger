@@ -81,11 +81,11 @@ func summaryItem() node {
 			f("commitment_name", rstr("The commitment's name.")),
 			f("deferral", rawJSON("The deferral plan of the occurrence as the API's JSON, or null.")),
 			f("commitment_kind", rstr("The commitment's kind, or null.")),
-			f("evidence", list("The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds the bank's own facts.", obj("",
+			f("evidence", list("The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text.", obj("",
 				f("kind", rstr("manual_payment or bank_transaction.")), f("id", rstr("The manual payment or payment match.")), f("amount", money("The amount allocated to the occurrence.")),
 				f("date", rstr("The date it counts on.")), f("counted", rbool("False for another currency, which is never converted.")),
 				f("bank", obj("The bank's facts, or null for a manual payment.", f("source", rstr("Always bank.")), f("transaction_id", rstr("The transaction, or null when purged.")),
-					f("booking_date", rstr("Or null.")), f("description", rstr("The bank's text, or null when not shown.")), f("bank_text_redacted", rbool("True when no bank text is shown.")),
+					f("booking_date", rstr("Or null.")), f("bank_text_redacted", rbool("Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.")),
 					f("purged_at", rstr("When the bank evidence was purged, or null."))))))),
 			f("paid", obj("When and on what evidence it was paid, or null unless the status is paid.", f("date", rstr("The date.")), f("kind", rstr("manual_payment or bank_transaction.")),
 				f("evidence_id", rstr("The evidence it names.")), f("by_override", rbool("True when your status override decides it.")))))...)
@@ -177,7 +177,9 @@ var reports = []report{
 	},
 	{
 		typeName: "monthly_summary", path: "/occurrences/summary",
-		desc: derivedNote + "The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.",
+		desc: derivedNote + "The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend." +
+			" The bank's description text of a matched payment is **left out**, so that it is not copied into the Terraform state; " +
+			"`ledger_payment_matches` gives it (with the `banking:read` grant) and says what that means for the state.",
 		inputs: []input{monthIn("month", "month", true, "The month, YYYY-MM."),
 			idIn("category_id", "category_id", "Only this category."), idIn("label_id", "label_id", "Only this label.")},
 		out: []field{
@@ -230,7 +232,7 @@ var reports = []report{
 			f("accounts", list("The bank accounts behind the balances.", obj("",
 				f("id", rstr("The account identifier.")), f("connection_id", rstr("The bank connection.")), f("name", rstr("The account name (bank-sourced).")), f("institution", rstr("The institution (bank-sourced).")), f("currency", rstr("The account currency.")),
 				f("balances", list("The balances the bank reported.", obj("", f("type", rstr("booked, available, expected or other.")), f("provider_type", rstr("The provider's own type.")), f("amount", money("The balance; may be negative.")), f("reference_date", rstr("The reference date, or null.")), f("obtained_at", rstr("When it was obtained."))))),
-				f("counted", rbool("Whether it is counted in the currency totals.")), f("not_counted_reason", rstr("Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose is set not to count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.")),
+				f("counted", rbool("Whether it is counted in the currency totals.")), f("not_counted_reason", rstr("Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose does not count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.")),
 				f("purpose", rstr("The effective account purpose.")), f("purpose_source", rstr("user, provider or not_read.")), f("provider_account_type", rstr("The bank's account-type code, or null.")),
 				f("freshness", obj("How current the account's data is.", f("state", rstr("fresh, stale, failed, reconnect_required, disconnected or never_refreshed.")), f("stale", rbool("Whether it is stale.")),
 					f("last_success_at", rstr("Last success, or null.")), f("last_attempt_at", rstr("Last attempt, or null.")), f("last_error_kind", rstr("Kind of the last error, or null.")), f("last_error_code", rstr("Code of the last error, or null.")), f("notice_code", rstr("A notice code, or null."))))))),

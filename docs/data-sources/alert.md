@@ -3,12 +3,12 @@
 page_title: "ledger_alert Data Source - ledger"
 subcategory: ""
 description: |-
-  One in-app alert. Needs the decisions:read grant.
+  One in-app alert. Needs the decisions:read grant. A commitment_amount_changed alert carries the amount of the matched bank payment in facts and message. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
 ---
 
 # ledger_alert (Data Source)
 
-One in-app alert. Needs the `decisions:read` grant.
+One in-app alert. Needs the `decisions:read` grant. A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
 
 ## Example Usage
 
