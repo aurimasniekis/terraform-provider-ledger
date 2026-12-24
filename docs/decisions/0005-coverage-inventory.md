@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`cfc2a2b358bdbb0818e904e817a8a4cf32221f85`** (API 1.0.0, **190 operations on 137 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit. It moved there for provider release 0.1.1; before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added since are classified in the index (Decision 8); the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
+`b8a46dadfd96a3aae7db6ee322fc77d5cd877168`** (API 1.0.0, **190 operations on 137 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit, the Ledger v0.1.3 release, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85` where the pin and this inventory moved for provider release 0.1.1; before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added since are classified in the index (Decision 8); the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -40,6 +40,7 @@ OpenAPI document of a go-ledger checkout at the commit named above (see Decision
 | Manual status override (`PUT/DELETE /occurrences/{id}/status-override`) | `ledger_occurrence_status_override`, and a data source of the same name (ADR-0011) | done (F4) |
 | Merchant review decisions (`PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`) | **Exception.** A user correction over a bank fact. **go-ledger lists bank transactions with `GET /transactions` since 92a9c06**, but these operations are a person's decisions in a review queue, not configuration to converge (see Decision 7). Revisit only if the operator decides otherwise. | exception |
 | Rules (expr-lang matching rules, `/rules`, archive and unarchive) | `ledger_rule` (`archived`, `enabled` and `confirming` attributes; destroy deletes; compile errors with line and column at plan or apply; a confirming rule is a sensitive write that needs the root token) and the data sources `ledger_rule` and `ledger_rules` (ADR-0019). Only the `matching` purpose exists in the API: categorisation rules are not served. `POST /rules/evaluate` is a dry run used for plan-time checks, not a resource. | done (TS4, ADR-0019) |
+| Account purposes (`/bank-account-purposes`, `/bank-accounts/{id}/purpose`): which purposes count toward the outlook balance, and the person's choice of what a bank account is for | `ledger_bank_account_purpose_counting`, `ledger_bank_account_purpose` and the data source `ledger_bank_account_purposes` (ADR-0020). The account itself stays a bank fact and is never declared. | done (ADR-0020) |
 
 The B1 group below (settings, rules, provider and model settings, authentication options, bank integration settings, Pulse and
 operations) is **being designed in go-ledger, ADR-0066 (PR #163)**. It is a sequencing dependency on that API work and is **not
@@ -120,7 +121,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 8. **Operations added up to go-ledger `cfc2a2b`.** The release of provider 0.1.1 changes no resource or data source, so none of the new operations is covered by it. Three kinds:
    - **Exceptions under reasons already in this record:** `POST /payment-matches/{id}/unreject` (review action, Decision 7), `POST /auth/sessions/end-others` (session action), `GET`, `PUT` and `DELETE /transactions/{id}/transfer-mark` (a person's decision over one bank transaction, Decision 7) and `GET /transactions/counts` (a count of bank facts).
-   - **Gaps in user-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`). Follow-up, not yet assigned.
+   - **User-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`), covered since ADR-0020.
    - **Gaps in read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`. Follow-up, not yet assigned.
 
    Existing operations gained no request member, so what the resources write is unchanged. Several responses gained members that no data source exposes yet (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook).
@@ -145,7 +146,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`: **190 operations on 137 paths**. One row per
+Derived against go-ledger `work` at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168`: **190 operations on 137 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -331,12 +332,12 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `PUT /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
 | `DELETE /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
 | `GET /transactions/counts` | a count of imported bank transactions: bank facts, like `GET /transactions` (see Decision 7) | exception |
-| `GET /bank-account-purposes` | account purposes and their counting settings: a resource and data source wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `PUT /bank-account-purposes/{purpose}` | whether a purpose counts toward the outlook balance, a setting: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `DELETE /bank-account-purposes/{purpose}` | reset of that setting, with the resource; **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `GET /bank-accounts/{id}/purpose` | the person's purpose choice for a bank account: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `PUT /bank-accounts/{id}/purpose` | the person's purpose choice for a bank account: resource wanted; **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `DELETE /bank-accounts/{id}/purpose` | reset of that choice, with the resource; **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /bank-account-purposes` | data source `ledger_bank_account_purposes`; read by `ledger_bank_account_purpose_counting` (ADR-0020) | done (ADR-0020) |
+| `PUT /bank-account-purposes/{purpose}` | `ledger_bank_account_purpose_counting` (ADR-0020) | done (ADR-0020) |
+| `DELETE /bank-account-purposes/{purpose}` | `ledger_bank_account_purpose_counting` destroy (ADR-0020) | done (ADR-0020) |
+| `GET /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` (read, import) (ADR-0020) | done (ADR-0020) |
+| `PUT /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` (ADR-0020) | done (ADR-0020) |
+| `DELETE /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` destroy (ADR-0020) | done (ADR-0020) |
 | `GET /attention` | read-only data source over the attention counts: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `GET /cash-flow` | read-only data source over money in and out per month: **not yet assigned to a task; control to decide** | follow-up unassigned |
 | `GET /payment-matches/counts` | read-only data source over the match counts: **not yet assigned to a task; control to decide** | follow-up unassigned |

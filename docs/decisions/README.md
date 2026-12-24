@@ -21,5 +21,6 @@ Significant tradeoffs are recorded here as numbered ADRs. Start from [0000-templ
 - [ADR-0017: Decision provider, task and consent resources](0017-decision-resources.md)
 - [ADR-0018: The bank application resource](0018-bank-application-resource.md)
 - [ADR-0019: The rule resource and data sources](0019-rule-resource.md)
+- [ADR-0020: Account purpose resources](0020-account-purpose-resources.md)
 
 An accepted ADR is not rewritten. Supersede it with a new ADR and link the two.
