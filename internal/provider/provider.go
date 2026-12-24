@@ -183,6 +183,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewRuleResource,
 		// A stored Enable Banking application with a write-only key (task TS2, ADR-0018).
 		NewBankApplicationResource,
+		// What an account is for, and which purposes count toward the balance (ADR-0020).
+		NewAccountPurposeResource, NewPurposeCountingResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	resources = append(resources, settingsGroupResources()...)
@@ -201,6 +203,7 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewDeferralPlanDataSource, NewDeferralPlansDataSource, NewDeferralHistoryDataSource, NewOccurrenceDataSource,
 		// Read-only bank data sources (task F6, ADR-0013).
 		NewBankApplicationsDataSource, NewBankInstitutionsDataSource, NewBankConnectionsDataSource, NewBankConnectionDataSource,
+		NewAccountPurposesDataSource,
 		// User data sources (task F1, ADR-0014).
 		NewUserDataSource, NewUsersDataSource,
 		// API token metadata (task F2, ADR-0015).

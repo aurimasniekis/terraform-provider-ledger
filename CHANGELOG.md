@@ -4,6 +4,14 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+### Added
+
+- **Account purposes:** the resources `ledger_bank_account_purpose` (what an imported bank account is for) and `ledger_bank_account_purpose_counting` (whether a purpose counts toward the outlook balance), both with import and drift handling, and the data source `ledger_bank_account_purposes` ([ADR-0020](docs/decisions/0020-account-purpose-resources.md)). Ledger 0.1.1 or later is needed for them.
+
+### Changed
+
+- The acceptance suite runs against Ledger v0.1.3 (go-ledger `b8a46da`, API 1.0.0).
+
 ## [0.1.1] - 2026-12-23
 
 A security release: the provider is rebuilt with a newer Go and updated dependencies. No resource, data source or attribute changes.

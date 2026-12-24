@@ -18,6 +18,7 @@ operation to a resource, a data source or an exception is [ADR-0005](docs/decisi
 - **Settings:** one resource per settings group (reporting, banking, rates, merchant enrichment, authentication, OIDC, Pulse, MCP, logging, alerts).
 - **Access:** users, user passwords and API tokens.
 - **Bank applications:** stored Enable Banking applications (the private key is write-only).
+- **Account purposes:** what an imported bank account is for, and which purposes count toward the outlook balance.
 - **Read-only data sources:** the monthly summary, outlook, occurrences, payment matches, audit entries, exchange rates and
   rate status, bank applications, institutions and connections, the signed-in identity, grants and sign-in methods.
 
@@ -132,6 +133,7 @@ The generated reference is committed under [docs/](docs/) (and is what the Regis
 [`ledger_deferral_plan`](docs/resources/deferral_plan.md), [`ledger_manual_payment`](docs/resources/manual_payment.md),
 [`ledger_rule`](docs/resources/rule.md), [`ledger_user`](docs/resources/user.md),
 [`ledger_api_token`](docs/resources/api_token.md), [`ledger_bank_application`](docs/resources/bank_application.md)
+[`ledger_bank_account_purpose`](docs/resources/bank_account_purpose.md)
 and the `ledger_settings_*` group resources (for example [`ledger_settings_reporting`](docs/resources/settings_reporting.md)).
 Data sources include [`ledger_outlook`](docs/data-sources/outlook.md),
 [`ledger_monthly_summary`](docs/data-sources/monthly_summary.md), [`ledger_occurrences`](docs/data-sources/occurrences.md),
