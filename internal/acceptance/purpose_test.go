@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -23,6 +24,15 @@ import (
 type fakeBank struct {
 	mu    sync.Mutex
 	state string // the consent state Ledger sent with POST /auth
+	// validUntil is when the consent ends (RFC 3339); far in the future when empty.
+	validUntil string
+}
+
+func (f *fakeBank) consentEnd() string {
+	if f.validUntil == "" {
+		return "2099-01-01T00:00:00Z"
+	}
+	return f.validUntil
 }
 
 func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,19 +61,32 @@ func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send(map[string]any{"url": "https://auth.bank.example/start", "authorization_id": "synthetic-authorization"})
 	case r.Method == http.MethodPost && p == "/sessions":
 		send(map[string]any{"session_id": "synthetic-session", "accounts": []any{account("uid-current"), account("uid-savings")},
-			"access": map[string]any{"valid_until": "2099-01-01T00:00:00Z"}})
+			"access": map[string]any{"valid_until": f.consentEnd()}})
 	case strings.HasPrefix(p, "/sessions/"):
 		send(map[string]any{"status": "AUTHORIZED", "accounts": []string{"uid-current", "uid-savings"},
-			"access": map[string]any{"valid_until": "2099-01-01T00:00:00Z"}})
+			"access": map[string]any{"valid_until": f.consentEnd()}})
 	case strings.HasSuffix(p, "/details"):
 		send(account(strings.Split(p, "/")[2]))
 	case strings.HasSuffix(p, "/balances"):
 		send(map[string]any{"balances": []any{map[string]any{"balance_amount": map[string]any{"currency": "EUR", "amount": "100.00"}, "balance_type": "CLBD"}}})
 	case strings.HasSuffix(p, "/transactions"):
-		send(map[string]any{"transactions": []any{}, "continuation_key": nil})
+		send(map[string]any{"transactions": bankTransactions(strings.Split(p, "/")[2]), "continuation_key": nil})
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// bankTransactions are two synthetic booked transactions of the current account, dated today: one in and one out.
+func bankTransactions(uid string) []any {
+	if uid != "uid-current" {
+		return []any{}
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+	tx := func(ref, direction, amount string) map[string]any {
+		return map[string]any{"entry_reference": ref, "transaction_amount": map[string]any{"currency": "EUR", "amount": amount},
+			"credit_debit_indicator": direction, "status": "BOOK", "booking_date": today, "remittance_information": []string{"synthetic " + ref}}
+	}
+	return []any{tx("in-1", "CRDT", "2000.00"), tx("out-1", "DBIT", "12.50")}
 }
 
 // connectFakeBank stores an application that points at a fake bank and connects it, the way the consent callback page
@@ -71,8 +94,13 @@ func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // the person's (ADR-0005).
 func connectFakeBank(t *testing.T, s *ledgertest.Server, c *client.Client) (current, savings string) {
 	t.Helper()
+	return connectBank(t, s, c, &fakeBank{})
+}
+
+// connectBank is connectFakeBank with a fake bank the test has set up.
+func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+	t.Helper()
 	ctx := context.Background()
-	bank := &fakeBank{}
 	srv := httptest.NewServer(bank)
 	t.Cleanup(srv.Close)
 	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback"}); err != nil {

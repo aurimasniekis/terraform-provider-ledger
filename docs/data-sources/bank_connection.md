@@ -61,11 +61,17 @@ output "main_bank_freshness" {
 Read-Only:
 
 - `currency` (String) ISO 4217 currency, or `XXX` when the bank reports the account in several currencies.
+- `default_purpose` (String) The purpose without your choice.
 - `freshness` (Attributes) How current the account's data is. (see [below for nested schema](#nestedatt--accounts--freshness))
 - `id` (String) The Ledger identifier of the account.
 - `name` (String) The account's name as the bank reports it.
 - `no_longer_reported` (Boolean) The bank no longer reports the account.
 - `product` (String) The bank's product name.
+- `provider_account_type` (String) The bank's own account-type code, or null. A bank fact.
+- `purpose` (String) What the account is for (see `ledger_bank_account_purpose`).
+- `purpose_set_at` (String) When you chose it, or null.
+- `purpose_source` (String) `user`, `provider` or `not_read`.
+- `purpose_version` (Number) The version of your choice, or null.
 - `transactions_through` (String) The date (YYYY-MM-DD) transactions are held up to, or null.
 
 <a id="nestedatt--accounts--freshness"></a>

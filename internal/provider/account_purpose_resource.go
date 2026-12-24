@@ -58,9 +58,10 @@ func (r *accountPurposeResource) Schema(_ context.Context, _ resource.SchemaRequ
 			"`ledger_bank_account_purpose_counting`.\n\n" +
 			"The account is imported from your bank, so Terraform neither creates nor deletes it: the identifier is in the " +
 			"`accounts` of the `ledger_bank_connections` data source. **Creating takes over** the account's purpose, replacing a choice " +
-			"made in the UI. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside " +
+			"made in the UI. Declare **one resource per account**: two for the same account overwrite each other " +
+			"(the last one wins), and in one apply the second can fail with `precondition_required`. A choice changed outside Terraform shows as a difference and is put back; a choice removed outside " +
 			"Terraform is created again. **Destroying removes the choice**, so the default for the bank's account type applies; use " +
-			"`terraform state rm` to stop managing it without changing anything.\n\n" +
+			"`terraform state rm` to stop managing it without changing anything. Destroying can change the outlook's balance.\n\n" +
 			"Writing needs the `connections:write` grant and reading `connections:read`. " +
 			"Import with the account identifier, for an account that has a choice: " +
 			"`terraform import ledger_bank_account_purpose.example <account_id>`.",

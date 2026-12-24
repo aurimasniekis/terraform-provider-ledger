@@ -36,6 +36,25 @@ type Merchant struct {
 	Version     int64           `json:"version"`
 	CreatedAt   string          `json:"created_at"`
 	UpdatedAt   string          `json:"updated_at"`
+	// The list and the read also answer what uses the record and its category and labels (nil from writes).
+	Usage                *MerchantUsage `json:"usage"`
+	Category             *RecordRef     `json:"category"`
+	Labels               []RecordRef    `json:"labels"`
+	OrganisationRedacted *bool          `json:"organisation_redacted"`
+}
+
+// MerchantUsage is what uses a merchant record.
+type MerchantUsage struct {
+	Transactions    int64 `json:"transactions"`
+	Decisions       int64 `json:"decisions"`
+	Assignments     int64 `json:"assignments"`
+	MergedMerchants int64 `json:"merged_merchants"`
+}
+
+// RecordRef names a category or a label.
+type RecordRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // CreateMerchant creates a merchant; its display name becomes its first alias.

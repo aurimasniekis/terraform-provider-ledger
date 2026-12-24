@@ -50,6 +50,17 @@ type Commitment struct {
 	Version        int64    `json:"version"`
 	CreatedAt      string   `json:"created_at"`
 	UpdatedAt      string   `json:"updated_at"`
+	// NextDue is the next occurrence still owed. Only the list answers it.
+	NextDue *CommitmentNextDue `json:"next_due"`
+}
+
+// CommitmentNextDue is a commitment's earliest occurrence still owed from today on. OccurrenceID is nil while the
+// occurrence is not materialised.
+type CommitmentNextDue struct {
+	DueDate      string  `json:"due_date"`
+	Amount       Money   `json:"amount"`
+	OccurrenceID *string `json:"occurrence_id"`
+	Status       string  `json:"status"`
 }
 
 // CommitmentInput is the writable part of a commitment. A nil optional member is sent as JSON null, which on a

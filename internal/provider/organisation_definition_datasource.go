@@ -17,6 +17,8 @@ import (
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
 )
 
+const usedByDoc = "How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket."
+
 // definitionDataSource reads one category, label or bucket by identifier or by name.
 type definitionDataSource struct {
 	kind     client.DefinitionKind
@@ -63,7 +65,7 @@ func NewBucketsDataSource() datasource.DataSource {
 func itemAttrTypes(hasParent bool) map[string]attr.Type {
 	m := map[string]attr.Type{
 		"id": types.StringType, "name": types.StringType, "archived": types.BoolType, "archived_at": types.StringType,
-		"version": types.Int64Type, "created_at": types.StringType, "updated_at": types.StringType,
+		"version": types.Int64Type, "created_at": types.StringType, "updated_at": types.StringType, "used_by": types.Int64Type,
 	}
 	if hasParent {
 		m["parent_id"] = types.StringType
@@ -75,7 +77,7 @@ func itemValue(d client.Definition, hasParent bool) (attr.Value, diag.Diagnostic
 	m := map[string]attr.Value{
 		"id": types.StringValue(d.ID), "name": types.StringValue(d.Name), "archived": types.BoolValue(d.Archived),
 		"archived_at": strOrNull(d.ArchivedAt), "version": types.Int64Value(d.Version),
-		"created_at": types.StringValue(d.CreatedAt), "updated_at": types.StringValue(d.UpdatedAt),
+		"created_at": types.StringValue(d.CreatedAt), "updated_at": types.StringValue(d.UpdatedAt), "used_by": int64OrNull(d.UsedBy),
 	}
 	if hasParent {
 		m["parent_id"] = strOrNull(d.ParentID)
@@ -106,6 +108,7 @@ func (d *definitionDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 		"version":     schema.Int64Attribute{Computed: true, MarkdownDescription: "The optimistic-concurrency version."},
 		"created_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it was created (RFC 3339, UTC)."},
 		"updated_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it last changed (RFC 3339, UTC)."},
+		"used_by":     schema.Int64Attribute{Computed: true, MarkdownDescription: usedByDoc},
 	}
 	md := "Reads one Ledger " + d.typeName + " by identifier or by name."
 	if d.kind == client.Categories {
@@ -198,6 +201,7 @@ func (d *definitionDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	set("version", found.Version)
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
+	set("used_by", int64OrNull(found.UsedBy))
 	if d.kind == client.Categories {
 		if parent.IsNull() {
 			set("parent_id", strOrNull(found.ParentID))
@@ -220,6 +224,7 @@ func (d *definitionsDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 		"version":     schema.Int64Attribute{Computed: true, MarkdownDescription: "The optimistic-concurrency version."},
 		"created_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it was created (RFC 3339, UTC)."},
 		"updated_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it last changed (RFC 3339, UTC)."},
+		"used_by":     schema.Int64Attribute{Computed: true, MarkdownDescription: usedByDoc},
 	}
 	attrs := map[string]schema.Attribute{
 		"archived": schema.BoolAttribute{Optional: true, MarkdownDescription: "Only archived (`true`) or only active (`false`) ones. Both are listed when unset."},

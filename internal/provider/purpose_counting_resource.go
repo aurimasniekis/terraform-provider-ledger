@@ -63,8 +63,8 @@ func (r *purposeCountingResource) Schema(_ context.Context, _ resource.SchemaReq
 			"**One resource per purpose, one per Ledger.** The purposes are a fixed set, so creating the resource takes over the purpose's " +
 			"setting, replacing a value set in the UI. A setting changed outside Terraform shows as a difference and is put back. " +
 			"**Destroying returns the purpose to its default**, also when the value was set before Terraform managed it; use " +
-			"`terraform state rm` to stop managing it without changing anything. A value equal to the default is not stored by Ledger " +
-			"(`is_default` stays true and `version` empty).\n\n" +
+			"`terraform state rm` to stop managing it without changing anything. Destroying can therefore change the outlook's balance. " +
+			"While nothing is stored, setting the default value stores nothing (`is_default` stays true and `version` empty).\n\n" +
 			"Writing needs the `settings:write` grant and reading `connections:read`. " +
 			"Import with the purpose: `terraform import ledger_bank_account_purpose_counting.savings savings`.",
 		Attributes: map[string]schema.Attribute{

@@ -79,7 +79,16 @@ func summaryItem() node {
 	return obj("An occurrence with its commitment's name and any deferral plan.",
 		append(occurrenceFields(),
 			f("commitment_name", rstr("The commitment's name.")),
-			f("deferral", rawJSON("The deferral plan of the occurrence as the API's JSON, or null.")))...)
+			f("deferral", rawJSON("The deferral plan of the occurrence as the API's JSON, or null.")),
+			f("commitment_kind", rstr("The commitment's kind, or null.")),
+			f("evidence", list("The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text.", obj("",
+				f("kind", rstr("manual_payment or bank_transaction.")), f("id", rstr("The manual payment or payment match.")), f("amount", money("The amount allocated to the occurrence.")),
+				f("date", rstr("The date it counts on.")), f("counted", rbool("False for another currency, which is never converted.")),
+				f("bank", obj("The bank's facts, or null for a manual payment.", f("source", rstr("Always bank.")), f("transaction_id", rstr("The transaction, or null when purged.")),
+					f("booking_date", rstr("Or null.")), f("bank_text_redacted", rbool("Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.")),
+					f("purged_at", rstr("When the bank evidence was purged, or null."))))))),
+			f("paid", obj("When and on what evidence it was paid, or null unless the status is paid.", f("date", rstr("The date.")), f("kind", rstr("manual_payment or bank_transaction.")),
+				f("evidence_id", rstr("The evidence it names.")), f("by_override", rbool("True when your status override decides it.")))))...)
 }
 
 var reports = []report{
@@ -90,6 +99,10 @@ var reports = []report{
 			f("kind", rstr("user or token.")), f("user_id", rstr("The owner's identifier.")),
 			f("token_id", rstr("The token's identifier, or null for a session.")), f("role", rstr("administrator or read-only.")),
 			f("grants", list("The grants the token holds, such as commitments:read.", rstr(""))),
+			f("username", rstr("The owner's username.")), f("display_name", rstr("The owner's display name, or null.")),
+			f("password_changed_at", rstr("When the owner's password was set (RFC 3339, UTC), or null without one.")),
+			f("reporting", obj("The reporting context.", f("timezone", rstr("The effective reporting time zone.")), f("currency", rstr("The reporting currency, or null.")),
+				f("today", rstr("Today in that time zone.")))),
 		},
 	},
 	{
@@ -158,11 +171,15 @@ var reports = []report{
 			idIn("category_id", "category_id", "Only occurrences in this category."), idIn("label_id", "label_id", "Only occurrences with this label."),
 			{name: "include_cancelled", param: "include_cancelled", kind: inBool, desc: "Include cancelled occurrences."},
 		},
-		items: obj("An occurrence.", occurrenceFields()...),
+		items: obj("An occurrence.", append(occurrenceFields(),
+			f("commitment_name", rstr("The commitment's name; empty for a cancelled occurrence of a deleted commitment.")),
+			f("deferral", rawJSON("The active deferral plan of the occurrence as the API's JSON, or null.")))...),
 	},
 	{
 		typeName: "monthly_summary", path: "/occurrences/summary",
-		desc: derivedNote + "The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.",
+		desc: derivedNote + "The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend." +
+			" The bank's description text of a matched payment is **left out**, so that it is not copied into the Terraform state; " +
+			"`ledger_payment_matches` gives it (with the `banking:read` grant) and says what that means for the state.",
 		inputs: []input{monthIn("month", "month", true, "The month, YYYY-MM."),
 			idIn("category_id", "category_id", "Only this category."), idIn("label_id", "label_id", "Only this label.")},
 		out: []field{
@@ -174,7 +191,10 @@ var reports = []report{
 				f("currency", rstr("The currency of every amount in this entry.")), f("due", money("Total due.")), f("paid", money("Total paid.")),
 				f("outstanding", money("Total outstanding.")), f("overdue", money("Total overdue.")), f("overpaid", money("Total overpaid.")),
 				f("occurrence_count", integer("Occurrences counted.")), f("overdue_count", integer("Overdue occurrences.")),
-				f("unconverted_evidence_count", integer("Payment evidence that could not be counted for lack of a conversion."))))),
+				f("unconverted_evidence_count", integer("Payment evidence that could not be counted for lack of a conversion.")),
+				f("upcoming", money("Outstanding due today or later.")), f("upcoming_count", integer("Occurrences in upcoming.")),
+				f("planned", money("Planned to be paid this month.")), f("deferred_out", money("Outstanding planned into a later month.")),
+				f("carried_in", money("Outstanding of earlier months planned into this one.")), f("adjustments", money("Fees and charges still planned this month."))))),
 			f("freshness", obj("How current the numbers are.",
 				f("computed_at", rstr("When the summary was computed.")), f("occurrences_changed_at", rstr("When the occurrences last changed, or null.")),
 				f("bank", obj("The bank data behind payment matching.",
@@ -202,12 +222,18 @@ var reports = []report{
 				f("oldest_balance_obtained_at", rstr("When the oldest counted balance was obtained, or null.")),
 				f("overdue_months", list("Overdue amounts per month.", obj("", f("month", rstr("YYYY-MM.")), f("count", integer("Occurrences.")), f("amount", money("Amount."))))),
 				f("balance_as_of", rstr("The reference date of the balance, or null.")),
+				f("by_purpose", list("Balances grouped by account purpose.", obj("",
+					f("purpose", rstr("The account purpose.")), f("counts_toward_balance", rbool("Whether the group is in the balance.")), f("owed", rbool("Money owed, never added.")),
+					f("total", money("The sum with each bank's own sign.")), f("account_count", integer("Accounts.")), f("stale_account_count", integer("Stale accounts.")),
+					f("balance_as_of", rstr("The oldest bank date in the group.")), f("oldest_balance_obtained_at", rstr("The oldest time a balance was obtained."))))),
 				f("payments_after_balance", obj("Payments recorded after the balance date, or null.", f("count", integer("Payments.")), f("amount", money("Amount."))))))),
-			f("balances", obj("Whether balances are shown.", f("shown", rbool("Whether balances are included.")), f("note", rstr("Why or why not.")), f("stale_after_seconds", integer("After this age a balance is stale, or null.")))),
+			f("balances", obj("Whether balances are shown.", f("shown", rbool("Whether balances are included.")), f("note", rstr("Why or why not.")), f("stale_after_seconds", integer("After this age a balance is stale, or null.")),
+				f("counted_purposes", list("The account purposes whose balances are counted.", rstr(""))))),
 			f("accounts", list("The bank accounts behind the balances.", obj("",
 				f("id", rstr("The account identifier.")), f("connection_id", rstr("The bank connection.")), f("name", rstr("The account name (bank-sourced).")), f("institution", rstr("The institution (bank-sourced).")), f("currency", rstr("The account currency.")),
 				f("balances", list("The balances the bank reported.", obj("", f("type", rstr("booked, available, expected or other.")), f("provider_type", rstr("The provider's own type.")), f("amount", money("The balance; may be negative.")), f("reference_date", rstr("The reference date, or null.")), f("obtained_at", rstr("When it was obtained."))))),
-				f("counted", rbool("Whether it is counted in the currency totals.")), f("not_counted_reason", rstr("no_balance, no_longer_reported or unsupported_balance_type, or null.")),
+				f("counted", rbool("Whether it is counted in the currency totals.")), f("not_counted_reason", rstr("Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose does not count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.")),
+				f("purpose", rstr("The effective account purpose.")), f("purpose_source", rstr("user, provider or not_read.")), f("provider_account_type", rstr("The bank's account-type code, or null.")),
 				f("freshness", obj("How current the account's data is.", f("state", rstr("fresh, stale, failed, reconnect_required, disconnected or never_refreshed.")), f("stale", rbool("Whether it is stale.")),
 					f("last_success_at", rstr("Last success, or null.")), f("last_attempt_at", rstr("Last attempt, or null.")), f("last_error_kind", rstr("Kind of the last error, or null.")), f("last_error_code", rstr("Code of the last error, or null.")), f("notice_code", rstr("A notice code, or null."))))))),
 			f("converted", obj("The outlook converted into the requested currency, or null. Present only with the currency filter.",
@@ -271,7 +297,7 @@ func paymentMatchNode() node {
 			f("provider", rstr("The banking-data provider that reported the transaction.")), f("counted", rbool("Whether the transaction was booked, still reported and not superseded at the purge.")),
 			f("purged_at", rstr("When the bank evidence was purged (RFC 3339, UTC).")))),
 		f("history", list("What happened to the match.", obj("",
-			f("action", rstr("suggested, confirmed, rejected, unmatched, corrected, reversed or unconfirmed.")), f("state", rstr("The state after it.")), f("amount", money("The amount then.")),
+			f("action", rstr("suggested, confirmed, rejected, unmatched, corrected, reversed, unconfirmed or unrejected.")), f("state", rstr("The state after it.")), f("amount", money("The amount then.")),
 			f("by", matchActor("Who.")), f("reason", rstr("The reason, or null.")), f("at", rstr("When.")),
 			f("replaced_manual_payment_ids", list("Manual payments it replaced.", rstr(""))), f("restored_manual_payment_ids", list("Manual payments it restored.", rstr("")))))),
 		f("version", integer("The version.")), f("created_at", rstr("When it was created.")), f("updated_at", rstr("When it last changed.")))
@@ -279,8 +305,9 @@ func paymentMatchNode() node {
 
 // reportDataSources are the constructors registered by the provider.
 func reportDataSources() []func() datasource.DataSource {
-	out := make([]func() datasource.DataSource, 0, len(reports))
-	for _, r := range reports {
+	all := append(append([]report{}, reports...), reviewReports...)
+	out := make([]func() datasource.DataSource, 0, len(all))
+	for _, r := range all {
 		out = append(out, newReport(r))
 	}
 	return out

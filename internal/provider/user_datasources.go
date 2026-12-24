@@ -28,6 +28,7 @@ var userAttrTypes = map[string]attr.Type{
 	"id": types.StringType, "username": types.StringType, "display_name": types.StringType, "role": types.StringType,
 	"disabled": types.BoolType, "disabled_at": types.StringType, "version": types.Int64Type,
 	"created_at": types.StringType, "updated_at": types.StringType,
+	"two_factor_enabled": types.BoolType, "sso_linked": types.BoolType, "last_sign_in_at": types.StringType, "password_changed_at": types.StringType,
 }
 
 func userValue(u client.User) (attr.Value, diag.Diagnostics) {
@@ -35,20 +36,26 @@ func userValue(u client.User) (attr.Value, diag.Diagnostics) {
 		"id": types.StringValue(u.ID), "username": types.StringValue(u.Username), "display_name": strOrNull(u.DisplayName),
 		"role": types.StringValue(u.Role), "disabled": types.BoolValue(u.Disabled), "disabled_at": strOrNull(u.DisabledAt),
 		"version": types.Int64Value(u.Version), "created_at": types.StringValue(u.CreatedAt), "updated_at": types.StringValue(u.UpdatedAt),
+		"two_factor_enabled": types.BoolPointerValue(u.TwoFactorEnabled), "sso_linked": types.BoolPointerValue(u.SSOLinked),
+		"last_sign_in_at": strOrNull(u.LastSignInAt), "password_changed_at": strOrNull(u.PasswordChangedAt),
 	})
 }
 
 func userItemSchema() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
-		"id":           schema.StringAttribute{Computed: true, MarkdownDescription: "The Ledger identifier."},
-		"username":     schema.StringAttribute{Computed: true, MarkdownDescription: "The sign-in name."},
-		"display_name": schema.StringAttribute{Computed: true, MarkdownDescription: "The display name, or null."},
-		"role":         schema.StringAttribute{Computed: true, MarkdownDescription: "`administrator` or `read-only`."},
-		"disabled":     schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the user is disabled."},
-		"disabled_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it was disabled (RFC 3339, UTC), or null."},
-		"version":      schema.Int64Attribute{Computed: true, MarkdownDescription: "The optimistic-concurrency version."},
-		"created_at":   schema.StringAttribute{Computed: true, MarkdownDescription: "When it was created (RFC 3339, UTC)."},
-		"updated_at":   schema.StringAttribute{Computed: true, MarkdownDescription: "When it last changed (RFC 3339, UTC)."},
+		"two_factor_enabled":  schema.BoolAttribute{Computed: true, MarkdownDescription: "The user has an active authenticator."},
+		"sso_linked":          schema.BoolAttribute{Computed: true, MarkdownDescription: "The user is linked to an identity at the OpenID Connect provider."},
+		"last_sign_in_at":     schema.StringAttribute{Computed: true, MarkdownDescription: "The latest successful sign-in (RFC 3339, UTC), or null."},
+		"password_changed_at": schema.StringAttribute{Computed: true, MarkdownDescription: "When the current password was set, or null without one."},
+		"id":                  schema.StringAttribute{Computed: true, MarkdownDescription: "The Ledger identifier."},
+		"username":            schema.StringAttribute{Computed: true, MarkdownDescription: "The sign-in name."},
+		"display_name":        schema.StringAttribute{Computed: true, MarkdownDescription: "The display name, or null."},
+		"role":                schema.StringAttribute{Computed: true, MarkdownDescription: "`administrator` or `read-only`."},
+		"disabled":            schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether the user is disabled."},
+		"disabled_at":         schema.StringAttribute{Computed: true, MarkdownDescription: "When it was disabled (RFC 3339, UTC), or null."},
+		"version":             schema.Int64Attribute{Computed: true, MarkdownDescription: "The optimistic-concurrency version."},
+		"created_at":          schema.StringAttribute{Computed: true, MarkdownDescription: "When it was created (RFC 3339, UTC)."},
+		"updated_at":          schema.StringAttribute{Computed: true, MarkdownDescription: "When it last changed (RFC 3339, UTC)."},
 	}
 }
 
@@ -129,6 +136,10 @@ func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	set("version", found.Version)
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
+	set("two_factor_enabled", types.BoolPointerValue(found.TwoFactorEnabled))
+	set("sso_linked", types.BoolPointerValue(found.SSOLinked))
+	set("last_sign_in_at", strOrNull(found.LastSignInAt))
+	set("password_changed_at", strOrNull(found.PasswordChangedAt))
 }
 
 // ---- ledger_users ----

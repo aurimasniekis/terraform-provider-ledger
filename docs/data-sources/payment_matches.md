@@ -100,7 +100,7 @@ Read-Only:
 
 Read-Only:
 
-- `action` (String) suggested, confirmed, rejected, unmatched, corrected, reversed or unconfirmed.
+- `action` (String) suggested, confirmed, rejected, unmatched, corrected, reversed, unconfirmed or unrejected.
 - `amount` (Attributes) The amount then. (see [below for nested schema](#nestedatt--items--history--amount))
 - `at` (String) When.
 - `by` (Attributes) Who. (see [below for nested schema](#nestedatt--items--history--by))

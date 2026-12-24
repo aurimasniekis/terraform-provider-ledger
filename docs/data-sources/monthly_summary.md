@@ -3,12 +3,12 @@
 page_title: "ledger_monthly_summary Data Source - ledger"
 subcategory: ""
 description: |-
-  These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.
+  These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend. The bank's description text of a matched payment is left out, so that it is not copied into the Terraform state; ledger_payment_matches gives it (with the banking:read grant) and says what that means for the state.
 ---
 
 # ledger_monthly_summary (Data Source)
 
-These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend.
+These are derived reports, not configuration. The month's commitments: paid, upcoming and overdue, with totals per currency (never added across currencies) and how fresh the bank data behind them is. It is never a guarantee of money that is safe to spend. The bank's description text of a matched payment is **left out**, so that it is not copied into the Terraform state; `ledger_payment_matches` gives it (with the `banking:read` grant) and says what that means for the state.
 
 ## Example Usage
 
@@ -53,12 +53,15 @@ Read-Only:
 - `cancelled_at` (String) When it was cancelled, or null.
 - `cancelled_reason` (String) out_of_range, terms_change or commitment_deleted, or null.
 - `commitment_id` (String) The commitment it belongs to.
+- `commitment_kind` (String) The commitment's kind, or null.
 - `commitment_name` (String) The commitment's name.
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `deferral` (String) The deferral plan of the occurrence as the API's JSON, or null.
 - `due_date` (String) The due date, YYYY-MM-DD.
+- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text. (see [below for nested schema](#nestedatt--carried_in--evidence))
 - `id` (String) The occurrence identifier. Ledger derives occurrences from commitments and may recreate them.
 - `month` (String) The month it falls in, YYYY-MM.
+- `paid` (Attributes) When and on what evidence it was paid, or null unless the status is paid. (see [below for nested schema](#nestedatt--carried_in--paid))
 - `payment` (Attributes) The payment state. status is what Ledger shows: it is derived_status from the evidence unless the person set an override; the override and its reason are kept separately so the two are never confused. (see [below for nested schema](#nestedatt--carried_in--payment))
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The optimistic-concurrency version.
@@ -70,6 +73,51 @@ Read-Only:
 
 - `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
 - `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--carried_in--evidence"></a>
+### Nested Schema for `carried_in.evidence`
+
+Read-Only:
+
+- `amount` (Attributes) The amount allocated to the occurrence. (see [below for nested schema](#nestedatt--carried_in--evidence--amount))
+- `bank` (Attributes) The bank's facts, or null for a manual payment. (see [below for nested schema](#nestedatt--carried_in--evidence--bank))
+- `counted` (Boolean) False for another currency, which is never converted.
+- `date` (String) The date it counts on.
+- `id` (String) The manual payment or payment match.
+- `kind` (String) manual_payment or bank_transaction.
+
+<a id="nestedatt--carried_in--evidence--amount"></a>
+### Nested Schema for `carried_in.evidence.amount`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--carried_in--evidence--bank"></a>
+### Nested Schema for `carried_in.evidence.bank`
+
+Read-Only:
+
+- `bank_text_redacted` (Boolean) Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.
+- `booking_date` (String) Or null.
+- `purged_at` (String) When the bank evidence was purged, or null.
+- `source` (String) Always bank.
+- `transaction_id` (String) The transaction, or null when purged.
+
+
+
+<a id="nestedatt--carried_in--paid"></a>
+### Nested Schema for `carried_in.paid`
+
+Read-Only:
+
+- `by_override` (Boolean) True when your status override decides it.
+- `date` (String) The date.
+- `evidence_id` (String) The evidence it names.
+- `kind` (String) manual_payment or bank_transaction.
 
 
 <a id="nestedatt--carried_in--payment"></a>
@@ -186,12 +234,15 @@ Read-Only:
 - `cancelled_at` (String) When it was cancelled, or null.
 - `cancelled_reason` (String) out_of_range, terms_change or commitment_deleted, or null.
 - `commitment_id` (String) The commitment it belongs to.
+- `commitment_kind` (String) The commitment's kind, or null.
 - `commitment_name` (String) The commitment's name.
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `deferral` (String) The deferral plan of the occurrence as the API's JSON, or null.
 - `due_date` (String) The due date, YYYY-MM-DD.
+- `evidence` (Attributes List) The payment evidence, oldest first, in any currency. Manual payments are your records; a bank match's bank object holds facts from the bank, without its description text. (see [below for nested schema](#nestedatt--items--evidence))
 - `id` (String) The occurrence identifier. Ledger derives occurrences from commitments and may recreate them.
 - `month` (String) The month it falls in, YYYY-MM.
+- `paid` (Attributes) When and on what evidence it was paid, or null unless the status is paid. (see [below for nested schema](#nestedatt--items--paid))
 - `payment` (Attributes) The payment state. status is what Ledger shows: it is derived_status from the evidence unless the person set an override; the override and its reason are kept separately so the two are never confused. (see [below for nested schema](#nestedatt--items--payment))
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The optimistic-concurrency version.
@@ -203,6 +254,51 @@ Read-Only:
 
 - `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
 - `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--items--evidence"></a>
+### Nested Schema for `items.evidence`
+
+Read-Only:
+
+- `amount` (Attributes) The amount allocated to the occurrence. (see [below for nested schema](#nestedatt--items--evidence--amount))
+- `bank` (Attributes) The bank's facts, or null for a manual payment. (see [below for nested schema](#nestedatt--items--evidence--bank))
+- `counted` (Boolean) False for another currency, which is never converted.
+- `date` (String) The date it counts on.
+- `id` (String) The manual payment or payment match.
+- `kind` (String) manual_payment or bank_transaction.
+
+<a id="nestedatt--items--evidence--amount"></a>
+### Nested Schema for `items.evidence.amount`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--items--evidence--bank"></a>
+### Nested Schema for `items.evidence.bank`
+
+Read-Only:
+
+- `bank_text_redacted` (Boolean) Whether Ledger had no bank text for this answer: the token lacks `banking:read`, or the evidence was purged. The text itself is never in this data source.
+- `booking_date` (String) Or null.
+- `purged_at` (String) When the bank evidence was purged, or null.
+- `source` (String) Always bank.
+- `transaction_id` (String) The transaction, or null when purged.
+
+
+
+<a id="nestedatt--items--paid"></a>
+### Nested Schema for `items.paid`
+
+Read-Only:
+
+- `by_override` (Boolean) True when your status override decides it.
+- `date` (String) The date.
+- `evidence_id` (String) The evidence it names.
+- `kind` (String) manual_payment or bank_transaction.
 
 
 <a id="nestedatt--items--payment"></a>
@@ -283,7 +379,10 @@ Read-Only:
 
 Read-Only:
 
+- `adjustments` (Attributes) Fees and charges still planned this month. (see [below for nested schema](#nestedatt--totals--adjustments))
+- `carried_in` (Attributes) Outstanding of earlier months planned into this one. (see [below for nested schema](#nestedatt--totals--carried_in))
 - `currency` (String) The currency of every amount in this entry.
+- `deferred_out` (Attributes) Outstanding planned into a later month. (see [below for nested schema](#nestedatt--totals--deferred_out))
 - `due` (Attributes) Total due. (see [below for nested schema](#nestedatt--totals--due))
 - `occurrence_count` (Number) Occurrences counted.
 - `outstanding` (Attributes) Total outstanding. (see [below for nested schema](#nestedatt--totals--outstanding))
@@ -291,7 +390,37 @@ Read-Only:
 - `overdue_count` (Number) Overdue occurrences.
 - `overpaid` (Attributes) Total overpaid. (see [below for nested schema](#nestedatt--totals--overpaid))
 - `paid` (Attributes) Total paid. (see [below for nested schema](#nestedatt--totals--paid))
+- `planned` (Attributes) Planned to be paid this month. (see [below for nested schema](#nestedatt--totals--planned))
 - `unconverted_evidence_count` (Number) Payment evidence that could not be counted for lack of a conversion.
+- `upcoming` (Attributes) Outstanding due today or later. (see [below for nested schema](#nestedatt--totals--upcoming))
+- `upcoming_count` (Number) Occurrences in upcoming.
+
+<a id="nestedatt--totals--adjustments"></a>
+### Nested Schema for `totals.adjustments`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--totals--carried_in"></a>
+### Nested Schema for `totals.carried_in`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--totals--deferred_out"></a>
+### Nested Schema for `totals.deferred_out`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
 
 <a id="nestedatt--totals--due"></a>
 ### Nested Schema for `totals.due`
@@ -331,6 +460,24 @@ Read-Only:
 
 <a id="nestedatt--totals--paid"></a>
 ### Nested Schema for `totals.paid`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--totals--planned"></a>
+### Nested Schema for `totals.planned`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--totals--upcoming"></a>
+### Nested Schema for `totals.upcoming`
 
 Read-Only:
 

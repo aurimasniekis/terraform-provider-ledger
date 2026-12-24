@@ -47,7 +47,11 @@ Read-Only:
 - `disabled_at` (String) When it was disabled (RFC 3339, UTC), or null.
 - `display_name` (String) The display name, or null.
 - `id` (String) The Ledger identifier.
+- `last_sign_in_at` (String) The latest successful sign-in (RFC 3339, UTC), or null.
+- `password_changed_at` (String) When the current password was set, or null without one.
 - `role` (String) `administrator` or `read-only`.
+- `sso_linked` (Boolean) The user is linked to an identity at the OpenID Connect provider.
+- `two_factor_enabled` (Boolean) The user has an active authenticator.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `username` (String) The sign-in name.
 - `version` (Number) The optimistic-concurrency version.

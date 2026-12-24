@@ -52,7 +52,9 @@ Read-Only:
 - `cancelled_at` (String) When it was cancelled, or null.
 - `cancelled_reason` (String) out_of_range, terms_change or commitment_deleted, or null.
 - `commitment_id` (String) The commitment it belongs to.
+- `commitment_name` (String) The commitment's name; empty for a cancelled occurrence of a deleted commitment.
 - `created_at` (String) When it was created (RFC 3339, UTC).
+- `deferral` (String) The active deferral plan of the occurrence as the API's JSON, or null.
 - `due_date` (String) The due date, YYYY-MM-DD.
 - `id` (String) The occurrence identifier. Ledger derives occurrences from commitments and may recreate them.
 - `month` (String) The month it falls in, YYYY-MM.
