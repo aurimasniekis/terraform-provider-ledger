@@ -122,7 +122,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 8. **Operations added up to go-ledger `cfc2a2b`.** The release of provider 0.1.1 changes no resource or data source, so none of the new operations is covered by it. Three kinds:
    - **Exceptions under reasons already in this record:** `POST /payment-matches/{id}/unreject` (review action, Decision 7), `POST /auth/sessions/end-others` (session action), `GET`, `PUT` and `DELETE /transactions/{id}/transfer-mark` (a person's decision over one bank transaction, Decision 7) and `GET /transactions/counts` (a count of bank facts).
    - **User-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`), covered since ADR-0020.
-   - **Gaps in read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`. Follow-up, not yet assigned.
+   - **Read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`, with the alerts and suggestions that were also open, are data sources since ADR-0021.
 
    Existing operations gained no request member, so what the resources write is unchanged. Several responses gained members that no data source exposes yet (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook).
 
@@ -317,14 +317,14 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /decision-consents` | `ledger_decision_consent` (a consent is never edited) | done (TS3, ADR-0017) |
 | `GET /decision-consents/{id}` | `ledger_decision_consent` | done (TS3, ADR-0017) |
 | `POST /decision-consents/{id}/revoke` | `ledger_decision_consent` (destroy revokes) | done (TS3, ADR-0017) |
-| `GET /suggestions` | read-only data sources over the decision suggestions: **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `GET /suggestions/{id}` | read-only data sources over the decision suggestions: **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /suggestions` | data source `ledger_suggestions` (ADR-0021) | done |
+| `GET /suggestions/{id}` | data source `ledger_suggestion` (ADR-0021) | done |
 | `POST /suggestions/{id}/accept` | review workflow: a person's decision on a queued suggestion, an action rather than state to converge (like the payment-match decisions) | exception |
 | `POST /suggestions/{id}/correct` | review workflow: a person's decision on a queued suggestion, an action rather than state to converge | exception |
 | `POST /suggestions/{id}/reject` | review workflow: a person's decision on a queued suggestion, an action rather than state to converge | exception |
 | `POST /suggestions/{id}/revert` | review workflow: a person's decision on a queued suggestion, an action rather than state to converge | exception |
-| `GET /alerts` | read-only data sources over the alerts: **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `GET /alerts/{id}` | read-only data sources over the alerts: **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /alerts` | data source `ledger_alerts` (ADR-0021) | done |
+| `GET /alerts/{id}` | data source `ledger_alert` (ADR-0021) | done |
 | `POST /alerts/{id}/dismiss` | a person's action on an alert, not state to converge | exception |
 | `POST /auth/sessions/end-others` | session: ends the signed-in person's other browser sessions; an action on transient state, not configuration | exception |
 | `POST /payment-matches/{id}/unreject` | review workflow: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
@@ -338,9 +338,23 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` (read, import) (ADR-0020) | done (ADR-0020) |
 | `PUT /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` (ADR-0020) | done (ADR-0020) |
 | `DELETE /bank-accounts/{id}/purpose` | `ledger_bank_account_purpose` destroy (ADR-0020) | done (ADR-0020) |
-| `GET /attention` | read-only data source over the attention counts: **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `GET /cash-flow` | read-only data source over money in and out per month: **not yet assigned to a task; control to decide** | follow-up unassigned |
-| `GET /payment-matches/counts` | read-only data source over the match counts: **not yet assigned to a task; control to decide** | follow-up unassigned |
+| `GET /attention` | data source `ledger_attention` (ADR-0021) | done |
+| `GET /cash-flow` | data source `ledger_cash_flow` (ADR-0021) | done |
+| `GET /payment-matches/counts` | data source `ledger_payment_match_counts` (ADR-0021) | done |
+
+## Waiting for the next Ledger release
+
+go-ledger `work` has more than v0.1.3 serves. These are not rows of the index, which lists the pinned release only. They
+are classified now, and move into the index when the pin moves to the release after v0.1.3:
+
+- `POST /payment-matches/reject-group` and `POST /payment-matches/unreject-group`: exception, review actions (Decision 7).
+- `GET /bank-connections/{id}/purge-preview` and `POST /bank-connections/{id}/purge` (go-ledger ADR-0111): exception.
+  The purge deletes imported bank data, and **no operation that deletes bank data becomes a resource or data source**; the
+  preview only serves that action.
+- `accounts[].not_counted_reason` of the outlook gains `disconnected` (go-ledger ADR-0112). The provider passes the value
+  through and its description already names it.
+- The payment match members `undo` and `undo_matches` say what the calling person may undo now. They depend on the caller
+  and serve the review actions, so the data sources do not expose them.
 
 ## Consequences
 

@@ -117,11 +117,51 @@ var (
 // NewCommitmentsDataSource is the constructor of the ledger_commitments data source.
 func NewCommitmentsDataSource() datasource.DataSource { return &commitmentsDataSource{} }
 
+// listedCommitmentModel is a commitment as the list answers it: with its next occurrence still owed.
+type listedCommitmentModel struct {
+	commitmentModel
+	NextDue *nextDueModel `tfsdk:"next_due"`
+}
+
+type nextDueModel struct {
+	DueDate      types.String `tfsdk:"due_date"`
+	Amount       types.String `tfsdk:"amount"`
+	Currency     types.String `tfsdk:"currency"`
+	OccurrenceID types.String `tfsdk:"occurrence_id"`
+	Status       types.String `tfsdk:"status"`
+}
+
+func listedCommitmentFromAPI(c client.Commitment) listedCommitmentModel {
+	m := listedCommitmentModel{commitmentModel: commitmentFromAPI(c)}
+	if n := c.NextDue; n != nil {
+		m.NextDue = &nextDueModel{DueDate: types.StringValue(n.DueDate), Amount: types.StringValue(n.Amount.Amount),
+			Currency: types.StringValue(n.Amount.Currency), OccurrenceID: strOrNull(n.OccurrenceID), Status: types.StringValue(n.Status)}
+	}
+	return m
+}
+
+func listedCommitmentAttributes() map[string]schema.Attribute {
+	str := func(d string) schema.StringAttribute {
+		return schema.StringAttribute{Computed: true, MarkdownDescription: d}
+	}
+	attrs := commitmentDataSourceAttributes(false)
+	attrs["next_due"] = schema.SingleNestedAttribute{Computed: true,
+		MarkdownDescription: "The earliest occurrence from today on that is still owed, or null. Overdue ones are not listed here, and it is not a statement of money that is safe to spend.",
+		Attributes: map[string]schema.Attribute{
+			"due_date":      str("The due date, YYYY-MM-DD."),
+			"amount":        str("The occurrence's full amount, an exact decimal string."),
+			"currency":      str("The currency of amount."),
+			"occurrence_id": str("The occurrence, or null while Ledger has not created it."),
+			"status":        str("upcoming, due or partially_paid."),
+		}}
+	return attrs
+}
+
 type commitmentsModel struct {
-	Kind     types.String      `tfsdk:"kind"`
-	Priority types.String      `tfsdk:"priority"`
-	Currency types.String      `tfsdk:"currency"`
-	Items    []commitmentModel `tfsdk:"items"`
+	Kind     types.String            `tfsdk:"kind"`
+	Priority types.String            `tfsdk:"priority"`
+	Currency types.String            `tfsdk:"currency"`
+	Items    []listedCommitmentModel `tfsdk:"items"`
 }
 
 func (d *commitmentsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -147,7 +187,7 @@ func (d *commitmentsDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 			"items": schema.ListNestedAttribute{
 				Computed:            true,
 				MarkdownDescription: "The matching commitments.",
-				NestedObject:        schema.NestedAttributeObject{Attributes: commitmentDataSourceAttributes(false)},
+				NestedObject:        schema.NestedAttributeObject{Attributes: listedCommitmentAttributes()},
 			},
 		},
 	}
@@ -178,9 +218,9 @@ func (d *commitmentsDataSource) Read(ctx context.Context, req datasource.ReadReq
 		resp.Diagnostics.AddError("Listing the commitments failed", err.Error())
 		return
 	}
-	m.Items = make([]commitmentModel, 0, len(list))
+	m.Items = make([]listedCommitmentModel, 0, len(list))
 	for _, c := range list {
-		m.Items = append(m.Items, commitmentFromAPI(c))
+		m.Items = append(m.Items, listedCommitmentFromAPI(c))
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, m)...)
 }

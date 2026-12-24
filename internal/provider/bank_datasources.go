@@ -87,6 +87,12 @@ type bankAccountModel struct {
 	NoLongerReported    bool               `tfsdk:"no_longer_reported"`
 	TransactionsThrough *string            `tfsdk:"transactions_through"`
 	Freshness           bankFreshnessModel `tfsdk:"freshness"`
+	ProviderAccountType *string            `tfsdk:"provider_account_type"`
+	Purpose             string             `tfsdk:"purpose"`
+	PurposeSource       string             `tfsdk:"purpose_source"`
+	DefaultPurpose      string             `tfsdk:"default_purpose"`
+	PurposeVersion      *int64             `tfsdk:"purpose_version"`
+	PurposeSetAt        *string            `tfsdk:"purpose_set_at"`
 }
 
 type bankRefreshRunModel struct {
@@ -158,7 +164,9 @@ func bankConnectionFrom(c client.BankConnection) bankConnectionModel {
 		m.Accounts = append(m.Accounts, bankAccountModel{ID: a.ID, Name: a.Name, Product: a.Product, Currency: a.Currency,
 			NoLongerReported: a.NoLongerReported, TransactionsThrough: a.TransactionsThrough,
 			Freshness: bankFreshnessModel{State: a.Freshness.State, Stale: a.Freshness.Stale, LastSuccessAt: a.Freshness.LastSuccessAt,
-				LastAttemptAt: a.Freshness.LastAttemptAt, LastError: bankErrorFrom(a.Freshness.LastError), NoticeCode: a.Freshness.NoticeCode}})
+				LastAttemptAt: a.Freshness.LastAttemptAt, LastError: bankErrorFrom(a.Freshness.LastError), NoticeCode: a.Freshness.NoticeCode},
+			ProviderAccountType: a.ProviderAccountType, Purpose: a.Purpose, PurposeSource: a.PurposeSource, DefaultPurpose: a.DefaultPurpose,
+			PurposeVersion: a.PurposeVersion, PurposeSetAt: a.PurposeSetAt})
 	}
 	if r := c.LastRefreshRun; r != nil {
 		m.LastRefreshRun = &bankRefreshRunModel{ID: r.ID, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt, Outcome: r.Outcome, Error: bankErrorFrom(r.Error),
@@ -254,13 +262,19 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 		"last_error":           bankErrorSchema("Why the connection last failed."),
 		"accounts": schema.ListNestedAttribute{Computed: true, MarkdownDescription: "The accounts of the connection with their freshness. Balances, account numbers and identifier hints are deliberately not included.",
 			NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
-				"id":                   str("The Ledger identifier of the account."),
-				"name":                 str("The account's name as the bank reports it."),
-				"product":              str("The bank's product name."),
-				"currency":             str("ISO 4217 currency, or `XXX` when the bank reports the account in several currencies."),
-				"no_longer_reported":   boolean("The bank no longer reports the account."),
-				"transactions_through": str("The date (YYYY-MM-DD) transactions are held up to, or null."),
-				"freshness":            bankFreshnessSchema(),
+				"id":                    str("The Ledger identifier of the account."),
+				"name":                  str("The account's name as the bank reports it."),
+				"product":               str("The bank's product name."),
+				"currency":              str("ISO 4217 currency, or `XXX` when the bank reports the account in several currencies."),
+				"no_longer_reported":    boolean("The bank no longer reports the account."),
+				"transactions_through":  str("The date (YYYY-MM-DD) transactions are held up to, or null."),
+				"freshness":             bankFreshnessSchema(),
+				"provider_account_type": str("The bank's own account-type code, or null. A bank fact."),
+				"purpose":               str("What the account is for (see `ledger_bank_account_purpose`)."),
+				"purpose_source":        str("`user`, `provider` or `not_read`."),
+				"default_purpose":       str("The purpose without your choice."),
+				"purpose_version":       num("The version of your choice, or null."),
+				"purpose_set_at":        str("When you chose it, or null."),
 			}}},
 		"last_refresh_run": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The latest refresh run, or null when there was none.", Attributes: map[string]schema.Attribute{
 			"id":                    str("The run identifier."),

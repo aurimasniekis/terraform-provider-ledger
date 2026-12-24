@@ -51,6 +51,7 @@ Read-Only:
 - `leeway` (Attributes) What the person recorded about the creditor's grace period, or null when nothing is recorded (which differs from kind unknown or none). (see [below for nested schema](#nestedatt--items--leeway))
 - `match_tolerance` (String) The tolerance for automatic payment confirmation (an exact decimal string in currency), or null for none.
 - `name` (String) The name.
+- `next_due` (Attributes) The earliest occurrence from today on that is still owed, or null. Overdue ones are not listed here, and it is not a statement of money that is safe to spend. (see [below for nested schema](#nestedatt--items--next_due))
 - `notes` (String) Free-text notes, or null.
 - `priority` (String) essential, important or flexible, or null when not prioritised.
 - `schedule` (Attributes) When it falls due. (see [below for nested schema](#nestedatt--items--schedule))
@@ -69,6 +70,18 @@ Read-Only:
 - `kind` (String) unknown, none, period or deadline.
 - `source` (String) Where the information comes from, or null.
 - `until` (String) The deadline for kind deadline, otherwise null.
+
+
+<a id="nestedatt--items--next_due"></a>
+### Nested Schema for `items.next_due`
+
+Read-Only:
+
+- `amount` (String) The occurrence's full amount, an exact decimal string.
+- `currency` (String) The currency of amount.
+- `due_date` (String) The due date, YYYY-MM-DD.
+- `occurrence_id` (String) The occurrence, or null while Ledger has not created it.
+- `status` (String) upcoming, due or partially_paid.
 
 
 <a id="nestedatt--items--schedule"></a>

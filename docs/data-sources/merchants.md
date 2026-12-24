@@ -42,11 +42,15 @@ Read-Only:
 - `aliases` (Attributes List) The alias names transactions are matched by. (see [below for nested schema](#nestedatt--items--aliases))
 - `archived` (Boolean) Whether it is archived (a merged merchant is archived).
 - `archived_at` (String) When it was archived (RFC 3339, UTC), or null.
+- `category` (Attributes) Its category, or null. (see [below for nested schema](#nestedatt--items--category))
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `display_name` (String) The name shown for the merchant.
 - `id` (String) The Ledger identifier.
+- `labels` (Attributes List) Its labels. (see [below for nested schema](#nestedatt--items--labels))
 - `merged_into` (String) The identifier of the merchant it was merged into, or null.
+- `organisation_redacted` (Boolean) True when the token lacks `organisation:read`, so category is null and labels empty.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
+- `usage` (Attributes) What uses the record. (see [below for nested schema](#nestedatt--items--usage))
 - `version` (Number) The optimistic-concurrency version.
 
 <a id="nestedatt--items--aliases"></a>
@@ -59,3 +63,32 @@ Read-Only:
 - `key` (String) The name as matched: NFC, white space collapsed, lower case.
 - `name` (String) The alias name.
 - `origin` (String) `user`, `decision` or `upgrade`.
+
+
+<a id="nestedatt--items--category"></a>
+### Nested Schema for `items.category`
+
+Read-Only:
+
+- `id` (String) The identifier.
+- `name` (String) The name.
+
+
+<a id="nestedatt--items--labels"></a>
+### Nested Schema for `items.labels`
+
+Read-Only:
+
+- `id` (String) The identifier.
+- `name` (String) The name.
+
+
+<a id="nestedatt--items--usage"></a>
+### Nested Schema for `items.usage`
+
+Read-Only:
+
+- `assignments` (Number) Its category assignment and labels.
+- `decisions` (Number) Your confirmations and corrections attached to it.
+- `merged_merchants` (Number) Merchants merged into it.
+- `transactions` (Number) Countable bank transactions that resolve to it.

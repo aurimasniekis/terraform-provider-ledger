@@ -7,10 +7,13 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 ### Added
 
 - **Account purposes:** the resources `ledger_bank_account_purpose` (what an imported bank account is for) and `ledger_bank_account_purpose_counting` (whether a purpose counts toward the outlook balance), both with import and drift handling, and the data source `ledger_bank_account_purposes` ([ADR-0020](docs/decisions/0020-account-purpose-resources.md)). Ledger 0.1.1 or later is needed for them.
+- **Read-only data sources** `ledger_attention`, `ledger_cash_flow`, `ledger_payment_match_counts`, `ledger_alerts`, `ledger_alert`, `ledger_suggestions` and `ledger_suggestion` ([ADR-0021](docs/decisions/0021-read-only-review-data-sources.md)). `ledger_cash_flow` copies bank-derived figures into state.
+- **New attributes on existing data sources:** `ledger_me` (username, display name, password date, reporting context); users (two-factor, single sign-on, last sign-in, password date); `ledger_commitments` items (`next_due`); occurrences (`commitment_name`, `deferral`); monthly summary (commitment kind, evidence, paid, more totals); outlook (`by_purpose`, `counted_purposes`, account purpose); bank connection accounts (purpose and the bank's account type); merchants (usage, category, labels); rules (`last_run`); categories, labels and buckets (`used_by`).
 
 ### Changed
 
 - The acceptance suite runs against Ledger v0.1.3 (go-ledger `b8a46da`, API 1.0.0).
+- The description of `ledger_outlook`'s `accounts[].not_counted_reason` lists `purpose_not_counted`, `owed` and `disconnected`. `disconnected` is sent only by the Ledger release after 0.1.3.
 
 ## [0.1.1] - 2026-12-23
 

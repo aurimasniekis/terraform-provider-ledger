@@ -81,6 +81,12 @@ type BankAccount struct {
 	NoLongerReported    bool          `json:"no_longer_reported"`
 	TransactionsThrough *string       `json:"transactions_through"`
 	Freshness           BankFreshness `json:"freshness"`
+	ProviderAccountType *string       `json:"provider_account_type"`
+	Purpose             string        `json:"purpose"`
+	PurposeSource       string        `json:"purpose_source"`
+	DefaultPurpose      string        `json:"default_purpose"`
+	PurposeVersion      *int64        `json:"purpose_version"`
+	PurposeSetAt        *string       `json:"purpose_set_at"`
 }
 
 // BankRefreshRun is the latest refresh of a connection.

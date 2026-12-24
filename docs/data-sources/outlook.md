@@ -58,7 +58,10 @@ Read-Only:
 - `id` (String) The account identifier.
 - `institution` (String) The institution (bank-sourced).
 - `name` (String) The account name (bank-sourced).
-- `not_counted_reason` (String) no_balance, no_longer_reported or unsupported_balance_type, or null.
+- `not_counted_reason` (String) Why the account is not counted, or null: no_balance, no_longer_reported, unsupported_balance_type, purpose_not_counted (its purpose is set not to count), owed (credit card or loan) or, from the Ledger release after 0.1.3, disconnected.
+- `provider_account_type` (String) The bank's account-type code, or null.
+- `purpose` (String) The effective account purpose.
+- `purpose_source` (String) user, provider or not_read.
 
 <a id="nestedatt--accounts--balances"></a>
 ### Nested Schema for `accounts.balances`
@@ -101,6 +104,7 @@ Read-Only:
 
 Read-Only:
 
+- `counted_purposes` (List of String) The account purposes whose balances are counted.
 - `note` (String) Why or why not.
 - `shown` (Boolean) Whether balances are included.
 - `stale_after_seconds` (Number) After this age a balance is stale, or null.
@@ -178,6 +182,7 @@ Read-Only:
 - `balance` (Attributes) The summed bank balance in this currency, or null when none is counted. (see [below for nested schema](#nestedatt--currencies--balance))
 - `balance_as_of` (String) The reference date of the balance, or null.
 - `balance_less_still_due` (Attributes) balance minus still_due, or null. Not money that is safe to spend. (see [below for nested schema](#nestedatt--currencies--balance_less_still_due))
+- `by_purpose` (Attributes List) Balances grouped by account purpose. (see [below for nested schema](#nestedatt--currencies--by_purpose))
 - `currency` (String) The currency of every amount in this entry.
 - `oldest_balance_obtained_at` (String) When the oldest counted balance was obtained, or null.
 - `overdue` (Attributes) Overdue part of that. (see [below for nested schema](#nestedatt--currencies--overdue))
@@ -206,6 +211,30 @@ Read-Only:
 
 - `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
 - `currency` (String) ISO 4217 currency code of amount.
+
+
+<a id="nestedatt--currencies--by_purpose"></a>
+### Nested Schema for `currencies.by_purpose`
+
+Read-Only:
+
+- `account_count` (Number) Accounts.
+- `balance_as_of` (String) The oldest bank date in the group.
+- `counts_toward_balance` (Boolean) Whether the group is in the balance.
+- `oldest_balance_obtained_at` (String) The oldest time a balance was obtained.
+- `owed` (Boolean) Money owed, never added.
+- `purpose` (String) The account purpose.
+- `stale_account_count` (Number) Stale accounts.
+- `total` (Attributes) The sum with each bank's own sign. (see [below for nested schema](#nestedatt--currencies--by_purpose--total))
+
+<a id="nestedatt--currencies--by_purpose--total"></a>
+### Nested Schema for `currencies.by_purpose.total`
+
+Read-Only:
+
+- `amount` (String) Exact decimal amount as a string, in the scale Ledger stores it. Never a floating-point number.
+- `currency` (String) ISO 4217 currency code of amount.
+
 
 
 <a id="nestedatt--currencies--overdue"></a>

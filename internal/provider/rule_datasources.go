@@ -24,22 +24,61 @@ var (
 	_ datasource.DataSourceWithConfigure = (*rulesDataSource)(nil)
 )
 
+var ruleLastRunAttrTypes = map[string]attr.Type{
+	"at": types.StringType, "rule_version": types.Int64Type, "outcome": types.StringType, "evaluated": types.Int64Type,
+	"matched": types.Int64Type, "errors": types.Int64Type, "reasons": types.ListType{ElemType: types.StringType},
+}
+
+func ruleLastRunValue(r *client.RuleLastRun) (types.Object, diag.Diagnostics) {
+	if r == nil {
+		return types.ObjectNull(ruleLastRunAttrTypes), nil
+	}
+	reasons := make([]attr.Value, 0, len(r.Reasons))
+	for _, s := range r.Reasons {
+		reasons = append(reasons, types.StringValue(s))
+	}
+	l, diags := types.ListValue(types.StringType, reasons)
+	o, d := types.ObjectValue(ruleLastRunAttrTypes, map[string]attr.Value{
+		"at": types.StringValue(r.At), "rule_version": types.Int64Value(r.RuleVersion), "outcome": types.StringValue(r.Outcome),
+		"evaluated": int64OrNull(r.Evaluated), "matched": int64OrNull(r.Matched), "errors": int64OrNull(r.Errors), "reasons": l})
+	diags.Append(d...)
+	return o, diags
+}
+
 var ruleAttrTypes = map[string]attr.Type{
-	"id": types.StringType, "name": types.StringType, "expression": types.StringType, "purpose": types.StringType,
+	"last_run": types.ObjectType{AttrTypes: ruleLastRunAttrTypes},
+	"id":       types.StringType, "name": types.StringType, "expression": types.StringType, "purpose": types.StringType,
 	"confirming": types.BoolType, "priority": types.Int64Type, "enabled": types.BoolType, "archived": types.BoolType,
 	"archived_at": types.StringType, "version": types.Int64Type, "created_at": types.StringType, "updated_at": types.StringType,
 }
 
 func ruleValue(m client.MatchingRule) (attr.Value, diag.Diagnostics) {
-	return types.ObjectValue(ruleAttrTypes, map[string]attr.Value{
-		"id": types.StringValue(m.ID), "name": types.StringValue(m.Name), "expression": types.StringValue(m.Expression), "purpose": types.StringValue(m.Purpose),
+	lastRun, diags := ruleLastRunValue(m.LastRun)
+	o, d := types.ObjectValue(ruleAttrTypes, map[string]attr.Value{
+		"last_run": lastRun,
+		"id":       types.StringValue(m.ID), "name": types.StringValue(m.Name), "expression": types.StringValue(m.Expression), "purpose": types.StringValue(m.Purpose),
 		"confirming": types.BoolValue(m.Confirming), "priority": types.Int64Value(m.Priority), "enabled": types.BoolValue(m.Enabled),
 		"archived": types.BoolValue(m.Archived), "archived_at": strOrNull(m.ArchivedAt), "version": types.Int64Value(m.Version),
 		"created_at": types.StringValue(m.CreatedAt), "updated_at": types.StringValue(m.UpdatedAt)})
+	diags.Append(d...)
+	return o, diags
 }
 
 func ruleItemSchema() map[string]schema.Attribute {
+	num := func(d string) schema.Int64Attribute {
+		return schema.Int64Attribute{Computed: true, MarkdownDescription: d}
+	}
 	return map[string]schema.Attribute{
+		"last_run": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The latest matching run that evaluated the rule, or null when none has. The counts are of candidate pairs, not payments.",
+			Attributes: map[string]schema.Attribute{
+				"at":           schema.StringAttribute{Computed: true, MarkdownDescription: "When the run finished or failed (RFC 3339, UTC)."},
+				"rule_version": num("The rule version evaluated; lower than version when the rule changed since."),
+				"outcome":      schema.StringAttribute{Computed: true, MarkdownDescription: "The run's outcome for the rule."},
+				"evaluated":    num("Pairs evaluated; null when failed."),
+				"matched":      num("Pairs that could be a payment; null when failed."),
+				"errors":       num("Evaluations that failed; null when failed."),
+				"reasons":      schema.ListAttribute{Computed: true, ElementType: types.StringType, MarkdownDescription: "Why the run is not complete."},
+			}},
 		"id":          schema.StringAttribute{Computed: true, MarkdownDescription: "The Ledger identifier."},
 		"name":        schema.StringAttribute{Computed: true, MarkdownDescription: "The rule's name."},
 		"expression":  schema.StringAttribute{Computed: true, MarkdownDescription: "The expression, as Ledger stores it (trimmed)."},
@@ -141,6 +180,9 @@ func (d *ruleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	set("version", found.Version)
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
+	lastRun, diags := ruleLastRunValue(found.LastRun)
+	resp.Diagnostics.Append(diags...)
+	set("last_run", lastRun)
 }
 
 // ruleNameKey is Ledger's NameKey for a rule name: white space collapsed and trimmed, case folded. A name typed with

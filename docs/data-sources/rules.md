@@ -46,8 +46,22 @@ Read-Only:
 - `enabled` (Boolean) Whether the rule is evaluated.
 - `expression` (String) The expression, as Ledger stores it (trimmed).
 - `id` (String) The Ledger identifier.
+- `last_run` (Attributes) The latest matching run that evaluated the rule, or null when none has. The counts are of candidate pairs, not payments. (see [below for nested schema](#nestedatt--items--last_run))
 - `name` (String) The rule's name.
 - `priority` (Number) The evaluation order (0 to 1000, ascending).
 - `purpose` (String) What the rule is for (`matching`).
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The optimistic-concurrency version.
+
+<a id="nestedatt--items--last_run"></a>
+### Nested Schema for `items.last_run`
+
+Read-Only:
+
+- `at` (String) When the run finished or failed (RFC 3339, UTC).
+- `errors` (Number) Evaluations that failed; null when failed.
+- `evaluated` (Number) Pairs evaluated; null when failed.
+- `matched` (Number) Pairs that could be a payment; null when failed.
+- `outcome` (String) The run's outcome for the rule.
+- `reasons` (List of String) Why the run is not complete.
+- `rule_version` (Number) The rule version evaluated; lower than version when the rule changed since.

@@ -49,4 +49,5 @@ Read-Only:
 - `name` (String) The name.
 - `parent_id` (String) The parent category's identifier, or null for a top-level category.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
+- `used_by` (Number) How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket.
 - `version` (Number) The optimistic-concurrency version.
