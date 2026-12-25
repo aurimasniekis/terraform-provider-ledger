@@ -109,3 +109,53 @@ func TestMonthlySummaryLeavesBankTextOut(t *testing.T) {
 		)}},
 	})
 }
+
+// The bank reading of the monthly summary (go-ledger ADR-0119) is shown as the server sends it. An older server does not
+// send the members: they must read as null, not fail the read.
+func TestMonthlySummaryShowsBankReading(t *testing.T) {
+	const name = "data.ledger_monthly_summary.m"
+	t.Run("current server", func(t *testing.T) {
+		checkMonthlySummaryBank(t, `{"available":true,"connections":2,"state":"stale","last_success_at":"2026-03-01T08:00:00Z","note":"Bank data is stale.",
+"reading":"stale","banks":2,"banks_affected":1,"accounts":3,"bank_date":"2026-02-27","oldest_success_at":"2026-02-28T08:00:00Z"}`,
+			resource.TestCheckResourceAttr(name, "freshness.bank.state", "stale"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.reading", "stale"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.banks", "2"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.banks_affected", "1"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.accounts", "3"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.bank_date", "2026-02-27"),
+			resource.TestCheckResourceAttr(name, "freshness.bank.oldest_success_at", "2026-02-28T08:00:00Z"),
+		)
+	})
+	t.Run("older server", func(t *testing.T) {
+		checkMonthlySummaryBank(t, `{"available":true,"connections":1,"state":"fresh","last_success_at":"2026-03-01T08:00:00Z","note":"Bank data is current."}`,
+			resource.TestCheckResourceAttr(name, "freshness.bank.state", "fresh"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.reading"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.banks"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.banks_affected"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.accounts"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.bank_date"),
+			resource.TestCheckNoResourceAttr(name, "freshness.bank.oldest_success_at"),
+		)
+	})
+}
+
+// checkMonthlySummaryBank reads the month summary from a canned server whose freshness.bank is bankJSON.
+func checkMonthlySummaryBank(t *testing.T, bankJSON string, checks ...resource.TestCheckFunc) {
+	t.Helper()
+	requireTerraform(t)
+	srv := httptest.NewServer(withAPIDocument(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/occurrences/summary" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"as_of":"2026-03-10","filter":null,"carried_in":[],"totals":[],"items":[],"freshness":{"computed_at":"2026-03-10T08:00:00Z","occurrences_changed_at":null,"bank":` + bankJSON + `}}`))
+	})))
+	t.Cleanup(srv.Close)
+	t.Setenv("LEDGER_ENDPOINT", srv.URL)
+	t.Setenv("LEDGER_TOKEN", "unit-token")
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"ledger": providerserver.NewProtocol6WithError(New("test")())},
+		Steps:                    []resource.TestStep{{Config: `data "ledger_monthly_summary" "m" { month = "2026-03" }`, Check: resource.ComposeAggregateTestCheckFunc(checks...)}},
+	})
+}
