@@ -217,10 +217,16 @@ Read-Only:
 
 Read-Only:
 
+- `accounts` (Number) How many accounts the banks Ledger still fetches report.
 - `available` (Boolean) Whether bank data is available.
+- `bank_date` (String) The oldest bank date behind a stale or old_bank_date reading, or null otherwise.
+- `banks` (Number) How many banks are counted: those Ledger still fetches and those whose bank application is off. A bank you disconnected and a connection that never completed are not counted.
+- `banks_affected` (Number) How many of the counted banks reading is about; 0 for none, unknown, disconnected and fresh.
 - `connections` (Number) Connections counted.
 - `last_success_at` (String) The last successful refresh, or null.
 - `note` (String) A human-readable note.
+- `oldest_success_at` (String) The oldest of the counted accounts' last successful fetches (RFC 3339, UTC), which is the time the web UI shows; null when none succeeded.
+- `reading` (String) What the bank data reads as, by the rule of the screens (go-ledger ADR-0119): none, unknown, fresh, stale, old_bank_date, bank_date_unknown, never_refreshed, failed, application_off, disconnected or reconnect_required, the first that applies to a counted bank. Ledger may add values; read an unfamiliar one as not current. state has fewer values and says the same in less detail.
 - `state` (String) none, unknown, fresh, stale, never_refreshed, failed, disconnected or reconnect_required.
 
 
