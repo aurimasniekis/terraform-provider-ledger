@@ -29,6 +29,19 @@ type MatchingRule struct {
 	Version    int64   `json:"version"`
 	CreatedAt  string  `json:"created_at"`
 	UpdatedAt  string  `json:"updated_at"`
+	// LastRun is the outcome of the latest matching run that evaluated the rule, or nil.
+	LastRun *RuleLastRun `json:"last_run"`
+}
+
+// RuleLastRun is one rule's outcome in a matching run. The counts are nil when the run failed.
+type RuleLastRun struct {
+	At          string   `json:"at"`
+	RuleVersion int64    `json:"rule_version"`
+	Outcome     string   `json:"outcome"`
+	Evaluated   *int64   `json:"evaluated"`
+	Matched     *int64   `json:"matched"`
+	Errors      *int64   `json:"errors"`
+	Reasons     []string `json:"reasons"`
 }
 
 // NewMatchingRule is the body of a create. Every member is sent, so the server's defaults never decide. Creating a

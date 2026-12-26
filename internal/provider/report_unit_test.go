@@ -35,7 +35,8 @@ func TestReportSchemasAreValid(t *testing.T) {
 	}
 	for _, want := range []string{"ledger_me", "ledger_grants", "ledger_auth_methods", "ledger_exchange_rates", "ledger_rates_status",
 		"ledger_occurrences", "ledger_monthly_summary", "ledger_outlook", "ledger_payment_matches", "ledger_payment_match",
-		"ledger_audit_entries", "ledger_merchant_sources"} {
+		"ledger_audit_entries", "ledger_merchant_sources",
+		"ledger_attention", "ledger_cash_flow", "ledger_payment_match_counts", "ledger_alerts", "ledger_alert", "ledger_suggestions", "ledger_suggestion"} {
 		if !seen[want] {
 			t.Errorf("%s is missing", want)
 		}

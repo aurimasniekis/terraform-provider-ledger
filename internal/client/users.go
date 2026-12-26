@@ -31,6 +31,11 @@ type User struct {
 	Version     int64   `json:"version"`
 	CreatedAt   string  `json:"created_at"`
 	UpdatedAt   string  `json:"updated_at"`
+	// The list and the read also answer the user's sign-in security (nil from writes).
+	TwoFactorEnabled  *bool   `json:"two_factor_enabled"`
+	SSOLinked         *bool   `json:"sso_linked"`
+	LastSignInAt      *string `json:"last_sign_in_at"`
+	PasswordChangedAt *string `json:"password_changed_at"`
 }
 
 // CreateUser creates an enabled user. A nil displayName leaves it out. Creating an administrator with an API token needs

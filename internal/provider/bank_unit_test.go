@@ -38,6 +38,7 @@ func fakeBank(t *testing.T, institutionsStatus int) map[string]func() (tfprotov6
 	t.Helper()
 	requireTerraform(t)
 	// failed fills the refresh run, the scheduler view and an account's last error, so one connection exercises them.
+	// The failed connection has no last_success_at, as from a Ledger before 0.1.4.
 	conn := func(id, status, fresh string, failed bool) map[string]any {
 		var lastRun, schedule, accountErr map[string]any
 		if failed {
@@ -47,7 +48,7 @@ func fakeBank(t *testing.T, institutionsStatus int) map[string]func() (tfprotov6
 			schedule = map[string]any{"state": "backoff", "next_attempt_at": "2026-02-01T06:00:00Z", "consecutive_failures": 2}
 			accountErr = map[string]any{"kind": "retryable", "code": "PROVIDER_TIMEOUT"}
 		}
-		return map[string]any{
+		c := map[string]any{
 			"id": id, "provider": "enable_banking", "application": "main", "mode": "app", "environment": "production", "account_access": "all",
 			"institution": map[string]any{"id": "BANK_LT", "name": "Example Bank", "country": "LT"},
 			"status":      status, "needs_reconnect": status == "reconnect_required", "freshness": fresh,
@@ -60,6 +61,10 @@ func fakeBank(t *testing.T, institutionsStatus int) map[string]func() (tfprotov6
 			"last_refresh_run": lastRun, "refresh_running": false, "refresh_available_at": nil, "schedule": schedule,
 			"as_of": "2026-02-01T00:00:00Z", "version": 3, "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-31T10:00:00Z",
 		}
+		if !failed {
+			c["last_success_at"] = "2026-01-31T10:00:00Z"
+		}
+		return c
 	}
 	srv := httptest.NewServer(withAPIDocument(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		send := func(code int, v any) {
@@ -145,6 +150,9 @@ data "ledger_bank_connection" "one" {
 				resource.TestCheckResourceAttr("data.ledger_bank_connections.stale", "items.0.schedule.consecutive_failures", "2"),
 				resource.TestCheckResourceAttr("data.ledger_bank_connections.stale", "items.0.accounts.0.freshness.last_error.kind", "retryable"),
 				resource.TestCheckResourceAttr("data.ledger_bank_connections.stale", "items.0.accounts.0.freshness.last_error.code", "PROVIDER_TIMEOUT"),
+				resource.TestCheckResourceAttr("data.ledger_bank_connection.one", "last_success_at", "2026-01-31T10:00:00Z"),
+				resource.TestCheckResourceAttr("data.ledger_bank_connections.all", "items.0.last_success_at", "2026-01-31T10:00:00Z"),
+				resource.TestCheckNoResourceAttr("data.ledger_bank_connections.all", "items.1.last_success_at"),
 				resource.TestCheckResourceAttr("data.ledger_bank_connection.one", "institution.name", "Example Bank"),
 				resource.TestCheckResourceAttr("data.ledger_bank_connection.one", "accounts.0.currency", "EUR"),
 				resource.TestCheckResourceAttr("data.ledger_bank_connection.one", "accounts.0.freshness.notice_code", "transactions_rejected"),

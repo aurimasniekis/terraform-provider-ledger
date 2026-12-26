@@ -26,8 +26,21 @@ output "token_role" {
 
 ### Read-Only
 
+- `display_name` (String) The owner's display name, or null.
 - `grants` (List of String) The grants the token holds, such as commitments:read.
 - `kind` (String) user or token.
+- `password_changed_at` (String) When the owner's password was set (RFC 3339, UTC), or null without one.
+- `reporting` (Attributes) The reporting context. (see [below for nested schema](#nestedatt--reporting))
 - `role` (String) administrator or read-only.
 - `token_id` (String) The token's identifier, or null for a session.
 - `user_id` (String) The owner's identifier.
+- `username` (String) The owner's username.
+
+<a id="nestedatt--reporting"></a>
+### Nested Schema for `reporting`
+
+Read-Only:
+
+- `currency` (String) The reporting currency, or null.
+- `timezone` (String) The effective reporting time zone.
+- `today` (String) Today in that time zone.

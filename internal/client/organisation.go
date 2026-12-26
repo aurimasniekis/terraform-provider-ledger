@@ -28,6 +28,8 @@ type Definition struct {
 	Version    int64   `json:"version"`
 	CreatedAt  string  `json:"created_at"`
 	UpdatedAt  string  `json:"updated_at"`
+	// UsedBy counts the definition's assignments. Only the list and the read answer it.
+	UsedBy *int64 `json:"used_by"`
 }
 
 // DefinitionFilter narrows a list. Nil fields are not sent. ParentID "none" lists top-level categories.

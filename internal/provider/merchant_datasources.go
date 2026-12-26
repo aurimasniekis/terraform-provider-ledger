@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -28,7 +29,47 @@ var merchantAliasAttrTypes = map[string]attr.Type{
 	"id": types.StringType, "name": types.StringType, "key": types.StringType, "origin": types.StringType, "created_at": types.StringType,
 }
 
+var merchantRefAttrTypes = map[string]attr.Type{"id": types.StringType, "name": types.StringType}
+
+var merchantUsageAttrTypes = map[string]attr.Type{
+	"transactions": types.Int64Type, "decisions": types.Int64Type, "assignments": types.Int64Type, "merged_merchants": types.Int64Type,
+}
+
+func merchantRefValue(r client.RecordRef) (types.Object, diag.Diagnostics) {
+	return types.ObjectValue(merchantRefAttrTypes, map[string]attr.Value{"id": types.StringValue(r.ID), "name": types.StringValue(r.Name)})
+}
+
+// merchantListedValues are the members only the list and the read answer: what uses the record and how it is organised.
+func merchantListedValues(m client.Merchant) (map[string]attr.Value, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	usage := types.ObjectNull(merchantUsageAttrTypes)
+	if u := m.Usage; u != nil {
+		v, d := types.ObjectValue(merchantUsageAttrTypes, map[string]attr.Value{"transactions": types.Int64Value(u.Transactions),
+			"decisions": types.Int64Value(u.Decisions), "assignments": types.Int64Value(u.Assignments), "merged_merchants": types.Int64Value(u.MergedMerchants)})
+		diags.Append(d...)
+		usage = v
+	}
+	category := types.ObjectNull(merchantRefAttrTypes)
+	if m.Category != nil {
+		v, d := merchantRefValue(*m.Category)
+		diags.Append(d...)
+		category = v
+	}
+	vals := make([]attr.Value, 0, len(m.Labels))
+	for _, l := range m.Labels {
+		v, d := merchantRefValue(l)
+		diags.Append(d...)
+		vals = append(vals, v)
+	}
+	labels, d := types.ListValue(types.ObjectType{AttrTypes: merchantRefAttrTypes}, vals)
+	diags.Append(d...)
+	return map[string]attr.Value{"usage": usage, "category": category, "labels": labels,
+		"organisation_redacted": types.BoolPointerValue(m.OrganisationRedacted)}, diags
+}
+
 var merchantAttrTypes = map[string]attr.Type{
+	"usage": types.ObjectType{AttrTypes: merchantUsageAttrTypes}, "category": types.ObjectType{AttrTypes: merchantRefAttrTypes},
+	"labels": types.ListType{ElemType: types.ObjectType{AttrTypes: merchantRefAttrTypes}}, "organisation_redacted": types.BoolType,
 	"id": types.StringType, "display_name": types.StringType, "archived": types.BoolType, "archived_at": types.StringType,
 	"merged_into": types.StringType, "version": types.Int64Type, "created_at": types.StringType, "updated_at": types.StringType,
 	"aliases": types.ListType{ElemType: types.ObjectType{AttrTypes: merchantAliasAttrTypes}},
@@ -50,16 +91,41 @@ func merchantAliasesValue(m client.Merchant) (types.List, diag.Diagnostics) {
 
 func merchantValue(m client.Merchant) (attr.Value, diag.Diagnostics) {
 	aliases, diags := merchantAliasesValue(m)
-	v, d := types.ObjectValue(merchantAttrTypes, map[string]attr.Value{
+	listed, d := merchantListedValues(m)
+	diags.Append(d...)
+	vals := map[string]attr.Value{
 		"id": types.StringValue(m.ID), "display_name": types.StringValue(m.DisplayName), "archived": types.BoolValue(m.Archived),
 		"archived_at": strOrNull(m.ArchivedAt), "merged_into": strOrNull(m.MergedInto), "version": types.Int64Value(m.Version),
-		"created_at": types.StringValue(m.CreatedAt), "updated_at": types.StringValue(m.UpdatedAt), "aliases": aliases})
+		"created_at": types.StringValue(m.CreatedAt), "updated_at": types.StringValue(m.UpdatedAt), "aliases": aliases}
+	maps.Copy(vals, listed)
+	v, d := types.ObjectValue(merchantAttrTypes, vals)
 	diags.Append(d...)
 	return v, diags
 }
 
-func merchantItemSchema() map[string]schema.Attribute {
+func merchantRefSchema() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
+		"id":   schema.StringAttribute{Computed: true, MarkdownDescription: "The identifier."},
+		"name": schema.StringAttribute{Computed: true, MarkdownDescription: "The name."},
+	}
+}
+
+func merchantItemSchema() map[string]schema.Attribute {
+	count := func(d string) schema.Int64Attribute {
+		return schema.Int64Attribute{Computed: true, MarkdownDescription: d}
+	}
+	return map[string]schema.Attribute{
+		"usage": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "What uses the record.", Attributes: map[string]schema.Attribute{
+			"transactions":     count("Countable bank transactions that resolve to it."),
+			"decisions":        count("Your confirmations and corrections attached to it."),
+			"assignments":      count("Its category assignment and labels."),
+			"merged_merchants": count("Merchants merged into it."),
+		}},
+		"category": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "Its category, or null.", Attributes: merchantRefSchema()},
+		"labels": schema.ListNestedAttribute{Computed: true, MarkdownDescription: "Its labels.",
+			NestedObject: schema.NestedAttributeObject{Attributes: merchantRefSchema()}},
+		"organisation_redacted": schema.BoolAttribute{Computed: true,
+			MarkdownDescription: "True when the token lacks `organisation:read`, so category is null and labels empty."},
 		"id":           schema.StringAttribute{Computed: true, MarkdownDescription: "The Ledger identifier."},
 		"display_name": schema.StringAttribute{Computed: true, MarkdownDescription: "The name shown for the merchant."},
 		"archived":     schema.BoolAttribute{Computed: true, MarkdownDescription: "Whether it is archived (a merged merchant is archived)."},
@@ -165,6 +231,11 @@ func (d *merchantDataSource) Read(ctx context.Context, req datasource.ReadReques
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
 	set("aliases", aliases)
+	listed, diags := merchantListedValues(found)
+	resp.Diagnostics.Append(diags...)
+	for n, v := range listed {
+		set(n, v)
+	}
 }
 
 // ---- ledger_merchants ----

@@ -39,7 +39,21 @@ output "streaming_confirming" {
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `enabled` (Boolean) Whether the rule is evaluated.
 - `expression` (String) The expression, as Ledger stores it (trimmed).
+- `last_run` (Attributes) The latest matching run that evaluated the rule, or null when none has. The counts are of candidate pairs, not payments. (see [below for nested schema](#nestedatt--last_run))
 - `priority` (Number) The evaluation order (0 to 1000, ascending).
 - `purpose` (String) What the rule is for (`matching`).
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The optimistic-concurrency version.
+
+<a id="nestedatt--last_run"></a>
+### Nested Schema for `last_run`
+
+Read-Only:
+
+- `at` (String) When the run finished or failed (RFC 3339, UTC).
+- `errors` (Number) Evaluations that failed; null when failed.
+- `evaluated` (Number) Pairs evaluated; null when failed.
+- `matched` (Number) Pairs that could be a payment; null when failed.
+- `outcome` (String) The run's outcome for the rule.
+- `reasons` (List of String) Why the run is not complete.
+- `rule_version` (Number) The rule version evaluated; lower than version when the rule changed since.

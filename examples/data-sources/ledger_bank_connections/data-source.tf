@@ -6,6 +6,11 @@ data "ledger_bank_connections" "needing_attention" {
 
 data "ledger_bank_connections" "all" {}
 
+# The last successful fetch of each connection; null when nothing was ever fetched.
+output "last_success_by_connection" {
+  value = { for c in data.ledger_bank_connections.all.items : c.id => c.last_success_at }
+}
+
 output "stale_or_failed_connections" {
   value = [for c in data.ledger_bank_connections.all.items : c.id if contains(["stale", "failed", "reconnect_required"], c.freshness)]
 }

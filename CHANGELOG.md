@@ -4,6 +4,28 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+Follows Ledger 0.1.4: account purposes, more read-only data, and when each bank was last read successfully. Existing configurations and state keep working; updating the provider alone plans no change.
+
+### Added
+
+- **Last successful fetch of a bank connection:** `last_success_at` on the data sources `ledger_bank_connection` and `ledger_bank_connections`. It is null when nothing was ever fetched, and with a Ledger before 0.1.4, which does not send it.
+- **Account purposes:** the resources `ledger_bank_account_purpose` (what an imported bank account is for) and `ledger_bank_account_purpose_counting` (whether a purpose counts toward the outlook balance), both with import and drift handling, and the data source `ledger_bank_account_purposes` ([ADR-0020](docs/decisions/0020-account-purpose-resources.md)). Ledger 0.1.1 or later is needed for them.
+- **Read-only data sources** `ledger_attention`, `ledger_cash_flow`, `ledger_payment_match_counts`, `ledger_alerts`, `ledger_alert`, `ledger_suggestions` and `ledger_suggestion` ([ADR-0021](docs/decisions/0021-read-only-review-data-sources.md)). `ledger_cash_flow` copies bank-derived figures into state, and a `commitment_amount_changed` alert in `ledger_alerts` or `ledger_alert` copies the amount of a matched bank payment.
+- **New attributes on existing data sources:** `ledger_me` (username, display name, password date, reporting context); users (two-factor, single sign-on, last sign-in, password date); `ledger_commitments` items (`next_due`); occurrences (`commitment_name`, `deferral`); monthly summary (commitment kind, evidence without the bank's description text, paid, more totals, and the bank reading in `freshness.bank`: `reading`, `banks`, `banks_affected`, `accounts`, `bank_date`, `oldest_success_at`, which read as null on a server that does not send them); outlook (`by_purpose`, `counted_purposes`, account purpose); bank connection accounts (purpose and the bank's account type); merchants (usage, category, labels); rules (`last_run`); categories, labels and buckets (`used_by`).
+
+### Changed
+
+- The acceptance suite runs against Ledger v0.1.4 (go-ledger `3f89e8b`, API 1.0.0).
+- The description of `ledger_outlook`'s `accounts[].not_counted_reason` lists `purpose_not_counted`, `owed` and `disconnected`. `disconnected` is sent by Ledger 0.1.4 and later.
+- Descriptions of the bank connection data sources and of `freshness.bank` of `ledger_monthly_summary` follow Ledger 0.1.4, among them the `no_accounts` reading.
+
+### Known limitations
+
+- Values that only Ledger 0.1.4 sends, among them `last_success_at` and the bank reading in `freshness.bank`, are null with an older Ledger.
+- The other limitations of 0.1.0 still apply, except that the tested Ledger commit is the one above and that signed GitHub releases exist since v0.1.0. The provider is not listed on the Terraform Registry yet.
+
 ## [0.1.1] - 2026-12-23
 
 A security release: the provider is rebuilt with a newer Go and updated dependencies. No resource, data source or attribute changes.
@@ -44,6 +66,7 @@ First release: the initial build of the provider for [Ledger](https://github.com
 - **No live Ledger deployment, Terraform Registry listing or signed release has been exercised.** The first signed release and Registry publication are operator steps ([RELEASING.md](RELEASING.md)).
 - No SBOM is published with the release archives yet ([ADR-0003](docs/decisions/0003-release-workflow.md)).
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-ledger/releases/tag/v0.1.0

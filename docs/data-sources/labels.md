@@ -42,4 +42,5 @@ Read-Only:
 - `id` (String) The Ledger identifier.
 - `name` (String) The name.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
+- `used_by` (Number) How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket.
 - `version` (Number) The optimistic-concurrency version.

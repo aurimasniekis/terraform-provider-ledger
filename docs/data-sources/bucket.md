@@ -32,4 +32,5 @@ data "ledger_bucket" "fixed_costs" {
 - `archived_at` (String) When it was archived (RFC 3339, UTC), or null.
 - `created_at` (String) When it was created (RFC 3339, UTC).
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
+- `used_by` (Number) How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket.
 - `version` (Number) The optimistic-concurrency version.
