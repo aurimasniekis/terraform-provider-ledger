@@ -26,6 +26,8 @@ type fakeBank struct {
 	state string // the consent state Ledger sent with POST /auth
 	// validUntil is when the consent ends (RFC 3339); far in the future when empty.
 	validUntil string
+	// referenceDate is the bank's own date of the balances (YYYY-MM-DD); absent when empty.
+	referenceDate string
 }
 
 func (f *fakeBank) consentEnd() string {
@@ -68,7 +70,11 @@ func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(p, "/details"):
 		send(account(strings.Split(p, "/")[2]))
 	case strings.HasSuffix(p, "/balances"):
-		send(map[string]any{"balances": []any{map[string]any{"balance_amount": map[string]any{"currency": "EUR", "amount": "100.00"}, "balance_type": "CLBD"}}})
+		balance := map[string]any{"balance_amount": map[string]any{"currency": "EUR", "amount": "100.00"}, "balance_type": "CLBD"}
+		if f.referenceDate != "" {
+			balance["reference_date"] = f.referenceDate
+		}
+		send(map[string]any{"balances": []any{balance}})
 	case strings.HasSuffix(p, "/transactions"):
 		send(map[string]any{"transactions": bankTransactions(strings.Split(p, "/")[2]), "continuation_key": nil})
 	default:
@@ -247,7 +253,8 @@ data "ledger_bank_account_purposes" "all" {
 			{PreConfig: func() { reset(); resetCounting() }, Config: cfg("emergency_fund", true), PlanOnly: true, ExpectNonEmptyPlan: true},
 			{Config: cfg("emergency_fund", true), Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(a, "purpose_source", "user"),
-				resource.TestCheckResourceAttr(a, "version", "1"),
+				// The new choice continues from the removed one's version (go-ledger migration 0046).
+				resource.TestCheckResourceAttr(a, "version", "5"),
 				resource.TestCheckResourceAttr(e, "counts_toward_balance", "true"),
 				resource.TestCheckResourceAttr(e, "is_default", "false"),
 			)},

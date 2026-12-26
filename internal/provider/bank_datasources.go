@@ -255,7 +255,7 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 		}},
 		"status":               str("`pending`, `active`, `reconnect_required`, `failed` or `disconnected`."),
 		"needs_reconnect":      boolean("True only when a new consent is the way forward (status `reconnect_required`). Never true for a retryable failure."),
-		"freshness":            str("The worst freshness among the accounts, or the connection's own state when it has none: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current."),
+		"freshness":            str("The worst freshness among the accounts the bank still reports (`never_refreshed` when an active connection reports none), or the connection's own state: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current."),
 		"consent_granted_at":   str("When consent was granted (RFC 3339, UTC), or null."),
 		"consent_valid_until":  str("When the consent ends (RFC 3339, UTC), or null."),
 		"consent_expires_soon": boolean("An active consent ends within 14 days."),
@@ -288,7 +288,7 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 		}},
 		"refresh_running":      boolean("True while a refresh is going on in the background."),
 		"refresh_available_at": str("While in the future, a refresh on request is refused until this time (RFC 3339, UTC). Null when one is allowed now."),
-		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet.", Attributes: map[string]schema.Attribute{
+		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet, except that Ledger 0.1.4 reports `no_provider` also then when the bank application is not in force.", Attributes: map[string]schema.Attribute{
 			"state":                str("`waiting`, `due`, `running`, `backoff`, `rate_limited`, `budget_exhausted`, `not_active` or `no_provider`."),
 			"next_attempt_at":      str("The next attempt (RFC 3339, UTC), or null."),
 			"consecutive_failures": num("How many refreshes in a row failed."),

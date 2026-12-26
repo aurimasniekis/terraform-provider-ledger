@@ -28,6 +28,6 @@ The alerts and suggestions reads were also still open in [ADR-0005](0005-coverag
 
 ## Consequences
 
-- The new operations need a Ledger release that serves them; the provider is tested against v0.1.3 only.
+- The new operations need a Ledger release that serves them; the provider is tested against the Ledger release pinned in `internal/ledgertest/ledger.pin` only (ADR-0002).
 - The acceptance suite raises a `consent_expiring` alert with its stand-in bank and reads it with both alert data
   sources. The other alert kinds, and suggestions, which need a model, are covered by unit tests with canned answers.

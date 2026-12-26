@@ -12,8 +12,9 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ### Changed
 
-- The acceptance suite runs against Ledger v0.1.3 (go-ledger `b8a46da`, API 1.0.0).
-- The description of `ledger_outlook`'s `accounts[].not_counted_reason` lists `purpose_not_counted`, `owed` and `disconnected`. `disconnected` is sent only by the Ledger release after 0.1.3.
+- The acceptance suite runs against Ledger v0.1.4 (go-ledger `3f89e8b`, API 1.0.0).
+- The description of `ledger_outlook`'s `accounts[].not_counted_reason` lists `purpose_not_counted`, `owed` and `disconnected`. `disconnected` is sent by Ledger 0.1.4 and later.
+- Descriptions of the bank connection data sources and of `freshness.bank` of `ledger_monthly_summary` follow Ledger 0.1.4, among them the `no_accounts` reading.
 
 ## [0.1.1] - 2026-12-23
 

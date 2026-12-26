@@ -55,7 +55,7 @@ Read-Only:
 - `consent_valid_until` (String) When the consent ends (RFC 3339, UTC), or null.
 - `created_at` (String) When the connection was recorded (RFC 3339, UTC).
 - `environment` (String) `production` or `sandbox`.
-- `freshness` (String) The worst freshness among the accounts, or the connection's own state when it has none: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current.
+- `freshness` (String) The worst freshness among the accounts the bank still reports (`never_refreshed` when an active connection reports none), or the connection's own state: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current.
 - `id` (String) The Ledger identifier of the connection.
 - `institution` (Attributes) The bank. (see [below for nested schema](#nestedatt--items--institution))
 - `last_error` (Attributes) Why the connection last failed. Null when there was none. It carries the failure kind and the provider's code, never a bank payload. (see [below for nested schema](#nestedatt--items--last_error))
@@ -65,7 +65,7 @@ Read-Only:
 - `provider_name` (String) The banking-data provider.
 - `refresh_available_at` (String) While in the future, a refresh on request is refused until this time (RFC 3339, UTC). Null when one is allowed now.
 - `refresh_running` (Boolean) True while a refresh is going on in the background.
-- `schedule` (Attributes) The background scheduler's view; null when background refresh is off or has not seen the connection yet. (see [below for nested schema](#nestedatt--items--schedule))
+- `schedule` (Attributes) The background scheduler's view; null when background refresh is off or has not seen the connection yet, except that Ledger 0.1.4 reports `no_provider` also then when the bank application is not in force. (see [below for nested schema](#nestedatt--items--schedule))
 - `status` (String) `pending`, `active`, `reconnect_required`, `failed` or `disconnected`.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The object's version.
