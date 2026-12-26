@@ -19,7 +19,7 @@ The alerts and suggestions reads were also still open in [ADR-0005](0005-coverag
    money that is safe to spend.
 4. **New members are added to data sources only**, not to resources: values such as usage counts, last sign-in or the next
    due date change without any change of configuration, and on a resource they would be noise in every plan.
-5. **Caller-dependent members are not exposed** (see ADR-0005, "Waiting for the next Ledger release").
+5. **Caller-dependent members are not exposed** (see ADR-0005, Decision 9).
 6. **An upgrade does not start writing the bank's raw text into existing state.** `ledger_monthly_summary` existed
    before and its users did not ask for transaction text, so `items[].evidence[].bank.description` is not exposed.
    `bank_text_redacted` is kept. Who wants the text reads `ledger_payment_matches`, which documents it.

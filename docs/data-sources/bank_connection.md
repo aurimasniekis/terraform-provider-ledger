@@ -56,7 +56,7 @@ output "main_bank_last_success" {
 - `provider_name` (String) The banking-data provider.
 - `refresh_available_at` (String) While in the future, a refresh on request is refused until this time (RFC 3339, UTC). Null when one is allowed now.
 - `refresh_running` (Boolean) True while a refresh is going on in the background.
-- `schedule` (Attributes) The background scheduler's view; null when background refresh is off or has not seen the connection yet, except that Ledger 0.1.4 reports `no_provider` also then when the bank application is not in force. (see [below for nested schema](#nestedatt--schedule))
+- `schedule` (Attributes) The background scheduler's view; null when background refresh is off or has not seen the connection yet. Ledger 0.1.4 also reports `no_provider` then, but only while the connection's stored status is `active` and its bank application is not in force. A bank you disconnected can have null there. (see [below for nested schema](#nestedatt--schedule))
 - `status` (String) `pending`, `active`, `reconnect_required`, `failed` or `disconnected`.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `version` (Number) The object's version.

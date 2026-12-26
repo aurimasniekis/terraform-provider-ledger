@@ -290,7 +290,7 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 		"last_success_at":      str("When the connection was last fetched successfully (RFC 3339, UTC): the newer of the end of the latest succeeded or partial refresh and the latest success of any account. Null when nothing was ever fetched, or with a Ledger before 0.1.4, which does not send it. It does not say that the data is current: see `freshness`."),
 		"refresh_running":      boolean("True while a refresh is going on in the background."),
 		"refresh_available_at": str("While in the future, a refresh on request is refused until this time (RFC 3339, UTC). Null when one is allowed now."),
-		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet, except that Ledger 0.1.4 reports `no_provider` also then when the bank application is not in force.", Attributes: map[string]schema.Attribute{
+		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet. Ledger 0.1.4 also reports `no_provider` then, but only while the connection's stored status is `active` and its bank application is not in force. A bank you disconnected can have null there.", Attributes: map[string]schema.Attribute{
 			"state":                str("`waiting`, `due`, `running`, `backoff`, `rate_limited`, `budget_exhausted`, `not_active` or `no_provider`."),
 			"next_attempt_at":      str("The next attempt (RFC 3339, UTC), or null."),
 			"consecutive_failures": num("How many refreshes in a row failed."),
