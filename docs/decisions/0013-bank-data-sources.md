@@ -20,7 +20,7 @@ and freshness of what is connected and nothing beyond what the API's connection 
 2. **No consent, no refresh.** Starting, completing, reconnecting, refreshing and disconnecting a connection stay exceptions (ADR-0005):
    consent needs the person at the bank. The provider never calls them. Reading changes nothing at the bank.
 3. **What reaches state.** For a connection: identifier, provider, application, mode, environment, account access, institution, status,
-   `needs_reconnect`, the overall freshness, the consent window, the last error (kind and the provider's code only, never a payload), the
+   `needs_reconnect`, the overall freshness, the consent window, the last successful fetch (`last_success_at`, from Ledger 0.1.4; null before it or when nothing was ever fetched), the last error (kind and the provider's code only, never a payload), the
    latest refresh run, the scheduler's view, `as_of` and version. For each account: identifier, name, product, currency,
    `no_longer_reported`, `transactions_through` and its freshness (state, `stale`, last success and attempt, last error, notice code).
    **Not read at all:** balances and the account identifier hint (the last four characters of the number). The client does not decode

@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`b8a46dadfd96a3aae7db6ee322fc77d5cd877168`** (API 1.0.0, **190 operations on 137 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit, the Ledger v0.1.3 release, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85` where the pin and this inventory moved for provider release 0.1.1; before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added since are classified in the index (Decision 8); the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
+`3f89e8b0186a4029ad7bb7b1c81bb5be21e00d5c`** (API 1.0.0, **194 operations on 141 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit, the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -72,8 +72,9 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 | Operations | Reason |
 | --- | --- |
 | Bank connections: `POST /bank-connections`, `/complete`, `/{id}/reconnect`, `/{id}/refresh`, `/{id}/disconnect` | **Consent flow.** Connecting a bank needs the person at the bank's own page, and the redirect returns a one-time code. Terraform must not bypass or script consent, and a plan cannot express a flow that completes outside it. Refresh is an imperative action. The connection (a bank-sourced fact) is read through data sources only. |
+| `GET /bank-connections/{id}/purge-preview`, `POST /bank-connections/{id}/purge` | **Deletes bank data** (go-ledger ADR-0111). No operation that deletes imported bank data becomes a resource or data source, and the preview only serves that action. |
 | Bank-sourced facts: accounts, balances, transactions (and their match annotations; `GET /transactions/{id}/merchant` is named above) | **Bank facts.** Provider-supplied, kept separate from user corrections by design; never declared. Includes the read endpoints `GET /bank-accounts`, `GET /bank-accounts/{id}`, `GET /bank-accounts/{id}/balances`, `GET /transactions` and `GET /transactions/{id}` (go-ledger 92a9c06, ADR-0081); see Decision 7. |
-| `POST /payment-matches` and `/confirm`, `/reject`, `/unmatch`, `/correct`, `/reverse`, `/unconfirm`, `/confirm-replacing`; `POST /payment-matching/runs` | **Review workflow and actions over bank facts.** The match decisions are user corrections, but they are a person's decisions in a review queue (and an imperative run), not configuration to converge, even though go-ledger lists transactions with `GET /transactions` since 92a9c06 (Decision 7). Reads are data sources (F5). Revisit only if the operator decides otherwise. |
+| `POST /payment-matches` and `/confirm`, `/reject`, `/unmatch`, `/correct`, `/reverse`, `/unconfirm`, `/confirm-replacing`, `/reject-group`, `/unreject-group`; `POST /payment-matching/runs` | **Review workflow and actions over bank facts.** The match decisions are user corrections, but they are a person's decisions in a review queue (and an imperative run), not configuration to converge, even though go-ledger lists transactions with `GET /transactions` since 92a9c06 (Decision 7). Reads are data sources (F5). Revisit only if the operator decides otherwise. |
 | `POST /merchants/{id}/merge` | **Action.** Merging folds one merchant into another and rewrites what refers to it; it is an event, not state to converge. Declare the merchants that should exist; merge them through the UI or API. |
 | `PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`, `GET /transactions/{id}/merchant` | Merchant review decisions and the merchant annotation of a bank transaction: see the rows above and Decision 7. |
 | `POST /auth/sign-in`, `/sign-in/second-factor`, `/sign-out`, `/reauthenticate`, `PUT /auth/password`, `GET/POST /auth/recovery-sign-in` | **Interactive sign-in and a person's own credentials.** Sessions, cookies and CSRF tokens belong to a browser; a person's own password change is theirs to make. Terraform authenticates with an API token and never with a session. |
@@ -124,7 +125,15 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
    - **User-configurable settings** (D18 asks for them): the account purpose counting settings (`/bank-account-purposes`) and the person's purpose choice for a bank account (`/bank-accounts/{id}/purpose`), covered since ADR-0020.
    - **Read-only views:** `GET /attention`, `GET /cash-flow` and `GET /payment-matches/counts`, with the alerts and suggestions that were also open, are data sources since ADR-0021.
 
-   Existing operations gained no request member, so what the resources write is unchanged. Several responses also gained members (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook); the data sources expose them since ADR-0021, with two omissions: the members that depend on the caller (see "Waiting for the next Ledger release") and the bank's description text in the evidence of the monthly summary, which would reach existing users' state by an upgrade alone (`ledger_payment_matches` gives it).
+   Existing operations gained no request member, so what the resources write is unchanged. Several responses also gained members (among them the sign-in security fields of users, merchant usage, `used_by` of categories, labels and buckets, `next_due` of commitments, the last run of rules and the account purpose of bank accounts and the outlook); the data sources expose them since ADR-0021, with two omissions: the members that depend on the caller (see Decision 9) and the bank's description text in the evidence of the monthly summary, which would reach existing users' state by an upgrade alone (`ledger_payment_matches` gives it).
+
+9. **The move to Ledger v0.1.4** (go-ledger `3f89e8b`, API 1.0.0).
+   - **Four new operations, all exceptions:** `POST /payment-matches/reject-group` and `/unreject-group` are review actions (Decision 7). `GET /bank-connections/{id}/purge-preview` and `POST /bank-connections/{id}/purge` (go-ledger ADR-0111) serve the deletion of imported bank data, which never becomes a resource or data source.
+   - **New request members, none of which the provider sends:** `removed_version` on `PUT /bank-accounts/{id}/purpose` and `PUT /transactions/{id}/transfer-mark` (a person's undo of a removal), and `merchant_version` on `POST /merchants/{id}/merge` (an action exception). The `X-Ledger-User` header concerns cookie sessions only; the provider uses a token. A purpose choice made again after a reset now continues from the removed one's version.
+   - **Bank reading of the monthly summary:** `freshness.bank` has `reading`, `banks`, `banks_affected`, `accounts`, `bank_date` and `oldest_success_at` (go-ledger ADR-0119). `ledger_monthly_summary` exposes all six since ADR-0021, and `TestMonthlySummaryBankReading` reads them from the pinned Ledger.
+   - **Bank connections:** `last_success_at` is exposed by the bank connection data sources (ADR-0013). `session_not_ended` is only in the answer of a disconnect, which the provider never calls.
+   - **Outlook:** `accounts[].not_counted_reason` can be `disconnected` (go-ledger ADR-0112). The provider passes the value through and its description names it.
+   - **Not exposed:** the payment match members `undo` and `undo_matches`. They depend on the calling person and serve the review actions.
 
 ## Follow-up work (one worker each)
 
@@ -146,7 +155,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168`: **190 operations on 137 paths**. One row per
+Derived against go-ledger `work` at `3f89e8b0186a4029ad7bb7b1c81bb5be21e00d5c`: **194 operations on 141 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -228,6 +237,8 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /bank-connections/{id}/reconnect` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
 | `POST /bank-connections/{id}/refresh` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
 | `POST /bank-connections/{id}/disconnect` | consent flow or imperative action on a bank connection; Terraform must not script consent | exception |
+| `GET /bank-connections/{id}/purge-preview` | what deleting a bank and its stored data would do; it only serves that action (Decision 9) | exception |
+| `POST /bank-connections/{id}/purge` | deletes imported bank data (go-ledger ADR-0111); no operation that deletes bank data is managed (Decision 9) | exception |
 | `POST /mcp` | Model Context Protocol endpoint, not a configuration object | exception |
 | `POST /payment-matching/runs` | review workflow or run over bank transactions: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
 | `GET /payment-matching/runs/latest` | the outcome of the latest imperative matching run (see `POST /payment-matching/runs`): a changing record of an action, not configuration; no data source | exception |
@@ -328,6 +339,8 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `POST /alerts/{id}/dismiss` | a person's action on an alert, not state to converge | exception |
 | `POST /auth/sessions/end-others` | session: ends the signed-in person's other browser sessions; an action on transient state, not configuration | exception |
 | `POST /payment-matches/{id}/unreject` | review workflow: a person's decision over a bank transaction (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/reject-group` | review workflow: a person's decision over bank transactions (see Decision 7); decisions in a queue, not state to converge | exception |
+| `POST /payment-matches/unreject-group` | review workflow: a person's decision over bank transactions (see Decision 7); decisions in a queue, not state to converge | exception |
 | `GET /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
 | `PUT /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
 | `DELETE /transactions/{id}/transfer-mark` | the person's own-transfer mark on one bank transaction: a decision over a bank transaction (see Decisions 7 and 8) | exception |
@@ -341,20 +354,6 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /attention` | data source `ledger_attention` (ADR-0021) | done |
 | `GET /cash-flow` | data source `ledger_cash_flow` (ADR-0021) | done |
 | `GET /payment-matches/counts` | data source `ledger_payment_match_counts` (ADR-0021) | done |
-
-## Waiting for the next Ledger release
-
-go-ledger `work` has more than v0.1.3 serves. These are not rows of the index, which lists the pinned release only. They
-are classified now, and move into the index when the pin moves to the release after v0.1.3:
-
-- `POST /payment-matches/reject-group` and `POST /payment-matches/unreject-group`: exception, review actions (Decision 7).
-- `GET /bank-connections/{id}/purge-preview` and `POST /bank-connections/{id}/purge` (go-ledger ADR-0111): exception.
-  The purge deletes imported bank data, and **no operation that deletes bank data becomes a resource or data source**; the
-  preview only serves that action.
-- `accounts[].not_counted_reason` of the outlook gains `disconnected` (go-ledger ADR-0112). The provider passes the value
-  through and its description already names it.
-- The payment match members `undo` and `undo_matches` say what the calling person may undo now. They depend on the caller
-  and serve the review actions, so the data sources do not expose them.
 
 ## Consequences
 

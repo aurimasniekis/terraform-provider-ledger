@@ -26,6 +26,8 @@ type fakeBank struct {
 	state string // the consent state Ledger sent with POST /auth
 	// validUntil is when the consent ends (RFC 3339); far in the future when empty.
 	validUntil string
+	// referenceDate is the bank's own date of the balances (YYYY-MM-DD); absent when empty.
+	referenceDate string
 }
 
 func (f *fakeBank) consentEnd() string {
@@ -68,7 +70,11 @@ func (f *fakeBank) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(p, "/details"):
 		send(account(strings.Split(p, "/")[2]))
 	case strings.HasSuffix(p, "/balances"):
-		send(map[string]any{"balances": []any{map[string]any{"balance_amount": map[string]any{"currency": "EUR", "amount": "100.00"}, "balance_type": "CLBD"}}})
+		balance := map[string]any{"balance_amount": map[string]any{"currency": "EUR", "amount": "100.00"}, "balance_type": "CLBD"}
+		if f.referenceDate != "" {
+			balance["reference_date"] = f.referenceDate
+		}
+		send(map[string]any{"balances": []any{balance}})
 	case strings.HasSuffix(p, "/transactions"):
 		send(map[string]any{"transactions": bankTransactions(strings.Split(p, "/")[2]), "continuation_key": nil})
 	default:
@@ -97,13 +103,14 @@ func connectFakeBank(t *testing.T, s *ledgertest.Server, c *client.Client) (curr
 	return connectBank(t, s, c, &fakeBank{})
 }
 
-// connectBank is connectFakeBank with a fake bank the test has set up.
-func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+// consentBank connects a fake bank the test has set up, without fetching anything, and returns the connection's
+// identifier. Background refresh is switched off, so nothing is fetched until the test asks for it.
+func consentBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) string {
 	t.Helper()
 	ctx := context.Background()
 	srv := httptest.NewServer(bank)
 	t.Cleanup(srv.Close)
-	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback"}); err != nil {
+	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback", "refresh.enabled": false}); err != nil {
 		t.Fatal(err)
 	}
 	key, _ := throwawayKey(t)
@@ -127,9 +134,24 @@ func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fak
 	if err := json.Unmarshal(raw, &conn); err != nil {
 		t.Fatal(err)
 	}
+	return conn.ID
+}
+
+// refreshBank fetches a connection's data.
+func refreshBank(t *testing.T, s *ledgertest.Server, id string) {
+	t.Helper()
+	if status, raw := postJSON(t, s, "/api/v1/bank-connections/"+id+"/refresh", s.Token.Reveal(), map[string]any{}); status != http.StatusOK {
+		t.Fatalf("refreshing the bank: HTTP %d %s", status, raw)
+	}
+}
+
+// connectBank is connectFakeBank with a fake bank the test has set up.
+func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+	t.Helper()
+	id := consentBank(t, s, c, bank)
 	// Accounts are imported by the first refresh.
-	post("/api/v1/bank-connections/"+conn.ID+"/refresh", map[string]any{}, http.StatusOK)
-	conn, err := c.GetBankConnection(ctx, conn.ID)
+	refreshBank(t, s, id)
+	conn, err := c.GetBankConnection(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +269,8 @@ data "ledger_bank_account_purposes" "all" {
 			{PreConfig: func() { reset(); resetCounting() }, Config: cfg("emergency_fund", true), PlanOnly: true, ExpectNonEmptyPlan: true},
 			{Config: cfg("emergency_fund", true), Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(a, "purpose_source", "user"),
-				resource.TestCheckResourceAttr(a, "version", "1"),
+				// The new choice continues from the removed one's version (go-ledger migration 0046).
+				resource.TestCheckResourceAttr(a, "version", "5"),
 				resource.TestCheckResourceAttr(e, "counts_toward_balance", "true"),
 				resource.TestCheckResourceAttr(e, "is_default", "false"),
 			)},

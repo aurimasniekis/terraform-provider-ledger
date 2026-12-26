@@ -135,6 +135,7 @@ type bankConnectionModel struct {
 	LastError          *bankErrorModel         `tfsdk:"last_error"`
 	Accounts           []bankAccountModel      `tfsdk:"accounts"`
 	LastRefreshRun     *bankRefreshRunModel    `tfsdk:"last_refresh_run"`
+	LastSuccessAt      *string                 `tfsdk:"last_success_at"`
 	RefreshRunning     bool                    `tfsdk:"refresh_running"`
 	RefreshAvailableAt *string                 `tfsdk:"refresh_available_at"`
 	Schedule           *bankScheduleModel      `tfsdk:"schedule"`
@@ -158,7 +159,7 @@ func bankConnectionFrom(c client.BankConnection) bankConnectionModel {
 		Status:      c.Status, NeedsReconnect: c.NeedsReconnect, Freshness: c.Freshness, ConsentGrantedAt: c.ConsentGrantedAt,
 		ConsentValidUntil: c.ConsentValidUntil, ConsentExpiresSoon: c.ConsentExpiresSoon, LastError: bankErrorFrom(c.LastError),
 		Accounts: make([]bankAccountModel, 0, len(c.Accounts)), RefreshRunning: c.RefreshRunning, RefreshAvailableAt: c.RefreshAvailableAt,
-		AsOf: c.AsOf, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		LastSuccessAt: c.LastSuccessAt, AsOf: c.AsOf, Version: c.Version, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 	for _, a := range c.Accounts {
 		m.Accounts = append(m.Accounts, bankAccountModel{ID: a.ID, Name: a.Name, Product: a.Product, Currency: a.Currency,
@@ -255,7 +256,7 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 		}},
 		"status":               str("`pending`, `active`, `reconnect_required`, `failed` or `disconnected`."),
 		"needs_reconnect":      boolean("True only when a new consent is the way forward (status `reconnect_required`). Never true for a retryable failure."),
-		"freshness":            str("The worst freshness among the accounts, or the connection's own state when it has none: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current."),
+		"freshness":            str("The worst freshness among the accounts the bank still reports (`never_refreshed` when an active connection reports none), or the connection's own state: `fresh`, `stale`, `failed`, `reconnect_required`, `disconnected` or `never_refreshed`. Stale or failed data is shown as such, never as current."),
 		"consent_granted_at":   str("When consent was granted (RFC 3339, UTC), or null."),
 		"consent_valid_until":  str("When the consent ends (RFC 3339, UTC), or null."),
 		"consent_expires_soon": boolean("An active consent ends within 14 days."),
@@ -286,9 +287,10 @@ func bankConnectionItemSchema() map[string]schema.Attribute {
 			"transactions_inserted": num("How many transactions the run added."),
 			"transactions_rejected": num("How many transactions Ledger rejected."),
 		}},
+		"last_success_at":      str("When the connection was last fetched successfully (RFC 3339, UTC): the newer of the end of the latest succeeded or partial refresh and the latest success of any account. Null when nothing was ever fetched, or with a Ledger before 0.1.4, which does not send it. It does not say that the data is current: see `freshness`."),
 		"refresh_running":      boolean("True while a refresh is going on in the background."),
 		"refresh_available_at": str("While in the future, a refresh on request is refused until this time (RFC 3339, UTC). Null when one is allowed now."),
-		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet.", Attributes: map[string]schema.Attribute{
+		"schedule": schema.SingleNestedAttribute{Computed: true, MarkdownDescription: "The background scheduler's view; null when background refresh is off or has not seen the connection yet. Ledger 0.1.4 also reports `no_provider` then, but only while the connection's stored status is `active` and its bank application is not in force. A bank you disconnected can have null there.", Attributes: map[string]schema.Attribute{
 			"state":                str("`waiting`, `due`, `running`, `backoff`, `rate_limited`, `budget_exhausted`, `not_active` or `no_provider`."),
 			"next_attempt_at":      str("The next attempt (RFC 3339, UTC), or null."),
 			"consecutive_failures": num("How many refreshes in a row failed."),
@@ -434,7 +436,7 @@ func (d *bankConnectionsDataSource) Metadata(_ context.Context, req datasource.M
 
 func (d *bankConnectionsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Lists Ledger's bank connections, oldest first, with their status, consent window and the freshness of each account. " + bankReadNote +
+		MarkdownDescription: "Lists Ledger's bank connections, oldest first, with their status, consent window, last successful fetch and the freshness of each account. " + bankReadNote +
 			" The `as_of` and freshness values change as time passes, so a configuration that depends on them is re-evaluated on every plan.",
 		Attributes: map[string]schema.Attribute{
 			"status": schema.StringAttribute{Optional: true, MarkdownDescription: "Only list connections with this status.",
@@ -485,7 +487,7 @@ func (d *bankConnectionDataSource) Metadata(_ context.Context, req datasource.Me
 func (d *bankConnectionDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	attrs := bankConnectionItemSchema()
 	attrs["id"] = schema.StringAttribute{Required: true, MarkdownDescription: "The Ledger identifier of the connection.", Validators: []validator.String{idValidator()}}
-	resp.Schema = schema.Schema{MarkdownDescription: "Reads one Ledger bank connection by identifier: its status, consent window and the freshness of each account. " + bankReadNote, Attributes: attrs}
+	resp.Schema = schema.Schema{MarkdownDescription: "Reads one Ledger bank connection by identifier: its status, consent window, last successful fetch and the freshness of each account. " + bankReadNote, Attributes: attrs}
 }
 
 func (d *bankConnectionDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
