@@ -3,12 +3,12 @@
 page_title: "ledger_bank_connections Data Source - ledger"
 subcategory: ""
 description: |-
-  Lists Ledger's bank connections, oldest first, with their status, consent window and the freshness of each account. Read only, and needs an API token with the connections:read grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state. The as_of and freshness values change as time passes, so a configuration that depends on them is re-evaluated on every plan.
+  Lists Ledger's bank connections, oldest first, with their status, consent window, last successful fetch and the freshness of each account. Read only, and needs an API token with the connections:read grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state. The as_of and freshness values change as time passes, so a configuration that depends on them is re-evaluated on every plan.
 ---
 
 # ledger_bank_connections (Data Source)
 
-Lists Ledger's bank connections, oldest first, with their status, consent window and the freshness of each account. Read only, and needs an API token with the `connections:read` grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state. The `as_of` and freshness values change as time passes, so a configuration that depends on them is re-evaluated on every plan.
+Lists Ledger's bank connections, oldest first, with their status, consent window, last successful fetch and the freshness of each account. Read only, and needs an API token with the `connections:read` grant. The values are bank-sourced facts as Ledger reports them: they are never edited here, and they are kept apart from your own corrections. Reading changes nothing at the bank, and no consent is started, completed or refreshed (connecting a bank needs you at the bank's own page, in Ledger's UI). Account numbers, balances, provider session references and credentials are never read into Terraform state. The `as_of` and freshness values change as time passes, so a configuration that depends on them is re-evaluated on every plan.
 
 ## Example Usage
 
@@ -20,6 +20,11 @@ data "ledger_bank_connections" "needing_attention" {
 }
 
 data "ledger_bank_connections" "all" {}
+
+# The last successful fetch of each connection; null when nothing was ever fetched.
+output "last_success_by_connection" {
+  value = { for c in data.ledger_bank_connections.all.items : c.id => c.last_success_at }
+}
 
 output "stale_or_failed_connections" {
   value = [for c in data.ledger_bank_connections.all.items : c.id if contains(["stale", "failed", "reconnect_required"], c.freshness)]
@@ -60,6 +65,7 @@ Read-Only:
 - `institution` (Attributes) The bank. (see [below for nested schema](#nestedatt--items--institution))
 - `last_error` (Attributes) Why the connection last failed. Null when there was none. It carries the failure kind and the provider's code, never a bank payload. (see [below for nested schema](#nestedatt--items--last_error))
 - `last_refresh_run` (Attributes) The latest refresh run, or null when there was none. (see [below for nested schema](#nestedatt--items--last_refresh_run))
+- `last_success_at` (String) When the connection was last fetched successfully (RFC 3339, UTC): the newer of the end of the latest succeeded or partial refresh and the latest success of any account. Null when nothing was ever fetched, or with a Ledger before 0.1.4, which does not send it. It does not say that the data is current: see `freshness`.
 - `mode` (String) The provider's own mode terminology, `app` or `developer` (neither is production or sandbox).
 - `needs_reconnect` (Boolean) True only when a new consent is the way forward (status `reconnect_required`). Never true for a retryable failure.
 - `provider_name` (String) The banking-data provider.

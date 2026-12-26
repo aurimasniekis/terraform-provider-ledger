@@ -103,13 +103,14 @@ func connectFakeBank(t *testing.T, s *ledgertest.Server, c *client.Client) (curr
 	return connectBank(t, s, c, &fakeBank{})
 }
 
-// connectBank is connectFakeBank with a fake bank the test has set up.
-func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+// consentBank connects a fake bank the test has set up, without fetching anything, and returns the connection's
+// identifier. Background refresh is switched off, so nothing is fetched until the test asks for it.
+func consentBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) string {
 	t.Helper()
 	ctx := context.Background()
 	srv := httptest.NewServer(bank)
 	t.Cleanup(srv.Close)
-	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback"}); err != nil {
+	if _, err := c.UpdateSettingsGroup(ctx, client.SettingsBanking, 1, map[string]any{"redirect_url": "http://127.0.0.1:1/connections/callback", "refresh.enabled": false}); err != nil {
 		t.Fatal(err)
 	}
 	key, _ := throwawayKey(t)
@@ -133,9 +134,24 @@ func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fak
 	if err := json.Unmarshal(raw, &conn); err != nil {
 		t.Fatal(err)
 	}
+	return conn.ID
+}
+
+// refreshBank fetches a connection's data.
+func refreshBank(t *testing.T, s *ledgertest.Server, id string) {
+	t.Helper()
+	if status, raw := postJSON(t, s, "/api/v1/bank-connections/"+id+"/refresh", s.Token.Reveal(), map[string]any{}); status != http.StatusOK {
+		t.Fatalf("refreshing the bank: HTTP %d %s", status, raw)
+	}
+}
+
+// connectBank is connectFakeBank with a fake bank the test has set up.
+func connectBank(t *testing.T, s *ledgertest.Server, c *client.Client, bank *fakeBank) (current, savings string) {
+	t.Helper()
+	id := consentBank(t, s, c, bank)
 	// Accounts are imported by the first refresh.
-	post("/api/v1/bank-connections/"+conn.ID+"/refresh", map[string]any{}, http.StatusOK)
-	conn, err := c.GetBankConnection(ctx, conn.ID)
+	refreshBank(t, s, id)
+	conn, err := c.GetBankConnection(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
 	}

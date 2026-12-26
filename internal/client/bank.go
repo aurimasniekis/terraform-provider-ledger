@@ -131,13 +131,15 @@ type BankConnection struct {
 	LastError          *BankError      `json:"last_error"`
 	Accounts           []BankAccount   `json:"accounts"`
 	LastRefreshRun     *BankRefreshRun `json:"last_refresh_run"`
-	RefreshRunning     bool            `json:"refresh_running"`
-	RefreshAvailableAt *string         `json:"refresh_available_at"`
-	Schedule           *BankSchedule   `json:"schedule"`
-	AsOf               string          `json:"as_of"`
-	Version            int64           `json:"version"`
-	CreatedAt          string          `json:"created_at"`
-	UpdatedAt          string          `json:"updated_at"`
+	// LastSuccessAt is nil when nothing was ever fetched, and from a server before Ledger 0.1.4.
+	LastSuccessAt      *string       `json:"last_success_at"`
+	RefreshRunning     bool          `json:"refresh_running"`
+	RefreshAvailableAt *string       `json:"refresh_available_at"`
+	Schedule           *BankSchedule `json:"schedule"`
+	AsOf               string        `json:"as_of"`
+	Version            int64         `json:"version"`
+	CreatedAt          string        `json:"created_at"`
+	UpdatedAt          string        `json:"updated_at"`
 }
 
 type bankConnectionPage struct {
