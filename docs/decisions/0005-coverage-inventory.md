@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`38eaf8c35117fe527fba32ae80dc7c0014bf9f20`** (API 1.0.0, **246 operations on 179 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 10). Before that both were at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
+`ae372cd6b8e55bdc01b788bb5dee319ef14571f2`** (Ledger 0.1.8, API 1.0.0, **246 operations on 179 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 11). Before that both were at `38eaf8c` (Decision 10), and before that at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -140,6 +140,8 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
     covered (budgets, sorting rules, contracts) and 39 are exceptions, each with its reason in the index. The new
     settings groups, the alert kinds among them, use the settings routes already listed.
 
+11. **The move to Ledger 0.1.8** (go-ledger `ae372cd`, API 1.0.0), ADR-0022. The operation set is the same 246 as at `38eaf8c` (compared by method and path), so no row changes its mapping. The responses and filters that changed are read-only, and the provider's schemas do not change: `GET /transactions` takes `transfer=left_out` and its counts carry `own_transfer_left_out`; the cash flow's `transfer_detection.automatic` is true and `own_transfers_excluded` gains `by_assistant`, with both sides of an own-transfer pair the pairing finds left out; alerts carry `subject`, a name for a person to read, which the provider does not decode, so it stays out of state (ADR-0022 Decision 7). The descriptions of the cash flow follow Ledger 0.1.8.
+
 ## Follow-up work (one worker each)
 
 - **F1** `ledger_user` and `ledger_user_password` (write-only) with data sources; destroy disables. Done: ADR-0014.
@@ -160,7 +162,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `38eaf8c35117fe527fba32ae80dc7c0014bf9f20`: **246 operations on 179 paths**. One row per
+Derived against go-ledger `work` at `ae372cd6b8e55bdc01b788bb5dee319ef14571f2`: **246 operations on 179 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
