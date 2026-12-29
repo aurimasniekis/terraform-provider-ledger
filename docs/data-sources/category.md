@@ -38,7 +38,9 @@ data "ledger_category" "by_id" {
 
 - `archived` (Boolean) Whether it is archived.
 - `archived_at` (String) When it was archived (RFC 3339, UTC), or null.
+- `color` (String) The palette name of its colour; null from a Ledger up to 0.1.7.
 - `created_at` (String) When it was created (RFC 3339, UTC).
+- `icon` (String) Its Iconify icon (`set:name`), or null.
 - `updated_at` (String) When it last changed (RFC 3339, UTC).
 - `used_by` (Number) How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket.
 - `version` (Number) The optimistic-concurrency version.

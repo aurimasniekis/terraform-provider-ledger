@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -44,6 +45,17 @@ func NewBucketResource() resource.Resource {
 }
 
 func (r *definitionResource) hasParent() bool { return r.kind == client.Categories }
+
+// hasLook reports whether the object has a colour and an icon; a bucket has neither.
+func (r *definitionResource) hasLook() bool { return r.kind != client.Buckets }
+
+// budgetNote is the refusal a budget adds to deleting a category or a label.
+func (r *definitionResource) budgetNote() string {
+	if !r.hasLook() {
+		return ""
+	}
+	return " A budget for it (ledger_budget) has to be destroyed first."
+}
 
 func (r *definitionResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_" + r.typeName
@@ -127,6 +139,25 @@ func (r *definitionResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			Validators: []validator.String{idValidator()},
 		}
 	}
+	if r.hasLook() {
+		attrs["color"] = schema.StringAttribute{
+			Optional: true,
+			Computed: true,
+			MarkdownDescription: "The colour it is shown in, one of the palette names " + codeList(paletteColors) + ". Without one Ledger gives a new " +
+				r.typeName + " the colour the fewest others have. Leave it out to keep whatever it has: a colour chosen in Ledger is then not a difference. " +
+				"A colour cannot be removed. " + newerLedgerNote,
+			Validators:    []validator.String{stringvalidator.OneOf(paletteColors...)},
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseNonNullStateForUnknown()},
+		}
+		attrs["icon"] = schema.StringAttribute{
+			Optional: true,
+			Computed: true,
+			MarkdownDescription: "The icon, an Iconify name written `set:name` such as `mdi:basket`. `\"\"` takes the icon away. Leave it out to keep whatever it has: " +
+				"an icon chosen in Ledger is then not a difference. Only the name is stored. " + newerLedgerNote,
+			Validators:    []validator.String{iconValidator()},
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseNonNullStateForUnknown()},
+		}
+	}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: r.description() + "\n\nImport with the identifier: `terraform import ledger_" + r.typeName + ".example <id>`.",
 		Attributes:          attrs,
@@ -145,6 +176,8 @@ type defValues struct {
 	Archived   types.Bool
 	ReassignTo types.String
 	Version    types.Int64
+	Color      types.String
+	Icon       types.String
 }
 
 func (r *definitionResource) read(ctx context.Context, g attrGetter) (defValues, diag.Diagnostics) {
@@ -158,13 +191,18 @@ func (r *definitionResource) read(ctx context.Context, g attrGetter) (defValues,
 	if r.hasParent() {
 		diags.Append(g.GetAttribute(ctx, path.Root("parent_id"), &v.ParentID)...)
 	}
+	if r.hasLook() {
+		diags.Append(g.GetAttribute(ctx, path.Root("color"), &v.Color)...)
+		diags.Append(g.GetAttribute(ctx, path.Root("icon"), &v.Icon)...)
+	}
 	return v, diags
 }
 
-// write sets every attribute from the server's view, keeping reassign_to from keep (it is never read back).
+// write sets every attribute from the server's view, keeping reassign_to from keep (it is never read back). icon is
+// the value planned or in state: a written "" means no icon and stays "" while Ledger has none.
 func (r *definitionResource) write(ctx context.Context, st interface {
 	SetAttribute(ctx context.Context, p path.Path, val any) diag.Diagnostics
-}, d client.Definition, reassign types.String) diag.Diagnostics {
+}, d client.Definition, reassign, icon types.String) diag.Diagnostics {
 	var diags diag.Diagnostics
 	set := func(name string, val any) { diags.Append(st.SetAttribute(ctx, path.Root(name), val)...) }
 	set("id", d.ID)
@@ -178,7 +216,31 @@ func (r *definitionResource) write(ctx context.Context, st interface {
 	if r.hasParent() {
 		set("parent_id", strOrNull(d.ParentID))
 	}
+	if r.hasLook() {
+		set("color", strOrNull(d.Color))
+		set("icon", clearable(d.Icon, icon))
+	}
 	return diags
+}
+
+// lookMembers are the colour and icon to send: those that are written and differ from what state holds.
+func (r *definitionResource) lookMembers(plan, st defValues) map[string]any {
+	m := map[string]any{}
+	if !r.hasLook() {
+		return m
+	}
+	if known(plan.Color) && !plan.Color.Equal(st.Color) {
+		m["color"] = plan.Color.ValueString()
+	}
+	if known(plan.Icon) && !plan.Icon.Equal(st.Icon) {
+		switch {
+		case plan.Icon.ValueString() != "":
+			m["icon"] = plan.Icon.ValueString()
+		case st.Icon.ValueString() != "":
+			m["icon"] = nil
+		}
+	}
+	return m
 }
 
 func (r *definitionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -187,20 +249,21 @@ func (r *definitionResource) Create(ctx context.Context, req resource.CreateRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	d, err := r.client.CreateDefinition(ctx, r.kind, plan.Name.ValueString(), nullableString(plan.ParentID))
+	look := r.lookMembers(plan, defValues{})
+	d, err := r.client.CreateDefinition(ctx, r.kind, plan.Name.ValueString(), nullableString(plan.ParentID), look)
 	if err != nil {
-		resp.Diagnostics.AddError("Creating the "+r.typeName+" failed", err.Error())
+		resp.Diagnostics.AddError("Creating the "+r.typeName+" failed", withLookHint(err, look))
 		return
 	}
 	// Record the created object first so a failed archive step leaves it tracked (Terraform then marks it tainted).
-	resp.Diagnostics.Append(r.write(ctx, &resp.State, d, plan.ReassignTo)...)
+	resp.Diagnostics.Append(r.write(ctx, &resp.State, d, plan.ReassignTo, plan.Icon)...)
 	if plan.Archived.ValueBool() {
 		a, err := r.client.ArchiveDefinition(ctx, r.kind, d.ID, d.Version)
 		if err != nil {
 			resp.Diagnostics.AddError("Archiving the new "+r.typeName+" failed", "It was created but is not archived. "+err.Error())
 			return
 		}
-		resp.Diagnostics.Append(r.write(ctx, &resp.State, a, plan.ReassignTo)...)
+		resp.Diagnostics.Append(r.write(ctx, &resp.State, a, plan.ReassignTo, plan.Icon)...)
 	}
 }
 
@@ -219,7 +282,7 @@ func (r *definitionResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.Diagnostics.AddError("Reading the "+r.typeName+" failed", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(r.write(ctx, &resp.State, d, st.ReassignTo)...)
+	resp.Diagnostics.Append(r.write(ctx, &resp.State, d, st.ReassignTo, st.Icon)...)
 }
 
 func (r *definitionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -257,7 +320,7 @@ func (r *definitionResource) Update(ctx context.Context, req resource.UpdateRequ
 			return
 		}
 	}
-	patch := map[string]any{}
+	patch := r.lookMembers(plan, st)
 	if plan.Name.ValueString() != st.Name.ValueString() {
 		patch["name"] = plan.Name.ValueString()
 	}
@@ -270,6 +333,10 @@ func (r *definitionResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 	if len(patch) > 0 {
 		d, err := r.client.UpdateDefinition(ctx, r.kind, id, version, patch)
+		if err != nil && !client.IsVersionConflict(err) {
+			resp.Diagnostics.AddError("Updating the "+r.typeName+" failed", withLookHint(err, patch))
+			return
+		}
 		if !step(d, err, "Updating the "+r.typeName+" failed") {
 			return
 		}
@@ -287,7 +354,7 @@ func (r *definitionResource) Update(ctx context.Context, req resource.UpdateRequ
 			return
 		}
 	}
-	resp.Diagnostics.Append(r.write(ctx, &resp.State, *cur, plan.ReassignTo)...)
+	resp.Diagnostics.Append(r.write(ctx, &resp.State, *cur, plan.ReassignTo, plan.Icon)...)
 }
 
 func (r *definitionResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -302,7 +369,7 @@ func (r *definitionResource) Delete(ctx context.Context, req resource.DeleteRequ
 	case client.HasCode(err, client.CodeDefinitionInUse):
 		resp.Diagnostics.AddError("The "+r.typeName+" is still assigned",
 			err.Error()+" Archive it instead (archived = true) to keep history, or set reassign_to to an active "+r.typeName+
-				" that the assignments should move to, apply that, then destroy.")
+				" that the assignments should move to, apply that, then destroy. Sorting rules that use it count as assignments (reassign_to moves them too)."+r.budgetNote())
 	case client.IsVersionConflict(err):
 		resp.Diagnostics.AddError("Deleting the "+r.typeName+" failed", versionConflictDetail(err))
 	default:

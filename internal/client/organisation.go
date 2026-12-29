@@ -19,10 +19,14 @@ const (
 
 // Definition is a category, label or bucket as the Management API returns it. Timestamps stay strings, exactly as sent.
 type Definition struct {
-	ID         string  `json:"id"`
-	Kind       string  `json:"kind"`
-	Name       string  `json:"name"`
-	ParentID   *string `json:"parent_id"`
+	ID       string  `json:"id"`
+	Kind     string  `json:"kind"`
+	Name     string  `json:"name"`
+	ParentID *string `json:"parent_id"`
+	// Color and Icon are how a category or a label is shown; null for a bucket and absent from a Ledger that has
+	// neither (0.1.7 and older).
+	Color      *string `json:"color"`
+	Icon       *string `json:"icon"`
 	Archived   bool    `json:"archived"`
 	ArchivedAt *string `json:"archived_at"`
 	Version    int64   `json:"version"`
@@ -44,9 +48,13 @@ type definitionPage struct {
 	NextCursor *string      `json:"next_cursor"`
 }
 
-// CreateDefinition creates a definition. parentID is only meaningful for categories.
-func (c *Client) CreateDefinition(ctx context.Context, kind DefinitionKind, name string, parentID *string) (Definition, error) {
+// CreateDefinition creates a definition. parentID is only meaningful for categories. members adds further writable
+// members (color, icon), which only what is asked for carries, so that an older Ledger is sent nothing new.
+func (c *Client) CreateDefinition(ctx context.Context, kind DefinitionKind, name string, parentID *string, members map[string]any) (Definition, error) {
 	body := map[string]any{"name": name}
+	for k, v := range members {
+		body[k] = v
+	}
 	if parentID != nil {
 		if err := checkID("parent_id", *parentID); err != nil {
 			return Definition{}, err

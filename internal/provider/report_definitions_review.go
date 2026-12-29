@@ -1,5 +1,11 @@
 package provider
 
+import (
+	"slices"
+
+	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
+)
+
 // The read-only views added after the first release: what needs attention, money in and out, payment match counts,
 // in-app alerts and model suggestions (ADR-0021). The last two are read here and decided on in Ledger.
 
@@ -7,14 +13,27 @@ func modelRef(d string) node {
 	return obj(d, f("provider", rstr("The model provider.")), f("model", rstr("The model.")), f("label", rstr("provider/model, the text to show after \"suggested by\".")))
 }
 
-// alertStateNote is the state note of the alert data sources: an alert can quote a matched bank payment.
+// alertStateNote is the state note of the alert data sources: an alert can quote what the bank reported.
 const alertStateNote = " A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. " +
-	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly."
+	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts " +
+	"leave `facts`, `message` and `model_text` null unless `include_bank_amounts` is true."
+
+// bankAmountKinds are the alert kinds added after 0.1.7 whose facts and wording quote bank amounts: a balance, a payment
+// or what was spent. commitment_amount_changed is older and stays as it was, so that an existing state does not change.
+var bankAmountKinds = []string{"low_balance", "unusual_payment", "charged_twice", "budget_near", "budget_over", "recurring_found"}
+
+func redactAlert(a map[string]any) {
+	if kind, _ := a["kind"].(string); slices.Contains(bankAmountKinds, kind) {
+		delete(a, "facts")
+		delete(a, "message")
+		delete(a, "model_text")
+	}
+}
 
 func alertNode() node {
 	return obj("An alert Ledger raised itself. message is Ledger's own wording; model_text is optional wording a model wrote, never a replacement.",
-		f("id", rstr("The alert identifier.")), f("kind", rstr("consent_expiring, commitment_amount_changed or unmatched_overdue.")),
-		f("object_type", rstr("bank_connection, commitment or occurrence.")), f("object_id", rstr("The object it is about.")),
+		f("id", rstr("The alert identifier.")), f("kind", rstr(codeList(client.AlertKindNames)+" (a Ledger up to 0.1.7 has only the first three).")),
+		f("object_type", rstr("bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.")), f("object_id", rstr("The object it is about.")),
 		f("facts", rawJSON("The exact values behind the alert, as text with their currencies, as the API's JSON object.")),
 		f("message", rstr("Ledger's wording of the facts.")),
 		f("model_text", obj("Wording a model wrote, or null.", f("text", rstr("The wording.")), f("provider", rstr("The model provider.")), f("model", rstr("The model.")),
@@ -68,6 +87,7 @@ var reviewReports = []report{
 				f("suggested", integer("Awaiting a decision.")), f("needs_review", integer("Open matches whose bank transaction can no longer back them.")),
 				f("to_review", integer("Matches to review, each once.")))),
 			f("suggestions_pending", integer("Pending model suggestions (decisions:read), or null.")),
+			f("assistant_questions", integer("Open questions of the assistant (sorting:read), or null; null from a Ledger up to 0.1.7.")),
 			f("alerts_open", list("Open alerts per kind (decisions:read), kinds with none left out; or null.", obj("", f("kind", rstr("The kind.")), f("count", integer("Open alerts."))))),
 			f("connections", obj("Bank connections (connections:read), or null.", f("needs_action", integer("Failed or needing a reconnect.")), f("consent_expiring", integer("Consent ending soon.")))),
 			f("unmatched_outgoing", obj("Booked outgoing transactions without an open payment match, or null. Not a statement that a payment is missing.",
@@ -120,13 +140,13 @@ var reviewReports = []report{
 			{name: "kind", param: "kind", kind: inStrList, desc: "Only these kinds."},
 			sIn("object_type", "object_type", "Only alerts about this kind of object."), sIn("object_id", "object_id", "Only alerts about this object."),
 		},
-		items: alertNode(),
+		items: alertNode(), bankAmounts: redactAlert,
 	},
 	{
 		typeName: "alert", path: "/alerts/{id}",
 		desc:   "One in-app alert. Needs the `decisions:read` grant." + alertStateNote,
 		inputs: []input{{name: "id", required: true, isID: true, desc: "The alert identifier (a ULID)."}},
-		out:    without(alertNode().fields, "id"),
+		out:    without(alertNode().fields, "id"), bankAmounts: redactAlert,
 	},
 	{
 		typeName: "suggestions", path: "/suggestions", paged: true,

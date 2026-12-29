@@ -49,7 +49,7 @@ func TestCreateDefinitionSendsBodyAndToken(t *testing.T) {
 		writeJSON(w, 201, Definition{ID: idB, Kind: "category", Name: "Rent", ParentID: &[]string{idA}[0], Version: 1})
 	})
 	parent := idA
-	d, err := c.CreateDefinition(context.Background(), Categories, "Rent", &parent)
+	d, err := c.CreateDefinition(context.Background(), Categories, "Rent", &parent, nil)
 	if err != nil || d.ID != idB || d.Version != 1 {
 		t.Fatalf("d=%+v err=%v", d, err)
 	}

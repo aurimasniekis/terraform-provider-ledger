@@ -3,7 +3,7 @@
 page_title: "ledger_settings_alerts Resource - ledger"
 subcategory: ""
 description: |-
-  The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Until the alerts feature consumes the group, Ledger reports apply_state as restart_required.
+  The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Each kind of alert has settings of its own (ledger_settings_alert_kind).
   One resource per group, one per Ledger. Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. Destroying the resource resets the whole group (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.
   A member that Ledger's configuration (flags, environment, .env or YAML) sets is pinned: it takes precedence over the API, Ledger refuses to write it (setting_pinned), and the plan shows the difference until the member is removed here or from the configuration. See sources and pinned.
   Needs an API token with the settings:read and settings:write grants. Members marked sensitive (those that send data out, change sign-in or are secrets) need the root token of the root account; any other token is refused with root_token_required.
@@ -12,7 +12,7 @@ description: |-
 
 # ledger_settings_alerts (Resource)
 
-The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Until the alerts feature consumes the group, Ledger reports `apply_state` as `restart_required`.
+The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Each kind of alert has settings of its own (`ledger_settings_alert_kind`).
 
 **One resource per group, one per Ledger.** Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. **Destroying the resource resets the whole group** (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.
 

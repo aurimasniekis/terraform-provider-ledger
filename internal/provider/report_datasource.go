@@ -54,7 +54,12 @@ type report struct {
 	paged    bool    // a cursor-paged list: the items are returned as "items", with max_items and truncated
 	items    node    // the item node of a paged list
 	out      []field // the fields of the answer document, for everything not paged
+	// bankAmounts, when set, removes from one answered item what is copied from the bank's own amounts. The data source
+	// then has include_bank_amounts, and applies it unless that is true.
+	bankAmounts func(map[string]any)
 }
+
+const includeBankAmounts = "include_bank_amounts"
 
 var monthRegexp = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
 
@@ -90,6 +95,10 @@ func (d *reportDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 	}
 	for _, fl := range d.r.out {
 		attrs[fl.name] = fl.n.attribute()
+	}
+	if d.r.bankAmounts != nil {
+		attrs[includeBankAmounts] = schema.BoolAttribute{Optional: true, MarkdownDescription: "Also read `facts`, `message` and `model_text` of the kinds that quote bank amounts " +
+			"(" + codeList(bankAmountKinds) + ") into the Terraform state. They are null when unset or `false`."}
 	}
 	resp.Schema = schema.Schema{MarkdownDescription: d.r.desc, Attributes: attrs}
 }
@@ -154,6 +163,14 @@ func (d *reportDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	redact := d.r.bankAmounts
+	if redact != nil {
+		var include types.Bool
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(includeBankAmounts), &include)...)
+		if include.ValueBool() {
+			redact = nil
+		}
+	}
 	resp.State.Raw = req.Config.Raw.Copy()
 	set := func(name string, v attr.Value) {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(name), v)...)
@@ -171,6 +188,13 @@ func (d *reportDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 			resp.Diagnostics.AddError("Reading "+d.r.typeName+" failed", err.Error())
 			return
 		}
+		if redact != nil {
+			for _, it := range items {
+				if m, ok := it.(map[string]any); ok {
+					redact(m)
+				}
+			}
+		}
 		lv, diags := list("", d.r.items).value(toAnySlice(items))
 		resp.Diagnostics.Append(diags...)
 		set("items", lv)
@@ -181,6 +205,9 @@ func (d *reportDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if err != nil {
 		resp.Diagnostics.AddError("Reading "+d.r.typeName+" failed", err.Error())
 		return
+	}
+	if redact != nil {
+		redact(doc)
 	}
 	for _, fl := range d.r.out {
 		v, diags := fl.n.value(doc[fl.key])

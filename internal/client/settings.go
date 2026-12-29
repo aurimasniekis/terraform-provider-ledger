@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 )
 
 // Error codes of the runtime settings routes (ADR-0066 of go-ledger).
@@ -36,7 +38,22 @@ const (
 	SettingsMCP                = "mcp"
 	SettingsLogging            = "logging"
 	SettingsAlerts             = "alerts"
+	SettingsJobs               = "jobs"
+	SettingsAssistant          = "assistant"
+	SettingsLearning           = "learning"
+	SettingsAppearance         = "appearance"
+	SettingsLogos              = "logos"
 )
+
+// SettingsAlertKindPrefix names the group of one alert kind: alert_kinds.<kind>.
+const SettingsAlertKindPrefix = "alert_kinds."
+
+// AlertKindNames are the kinds of alert, each with a settings group (go-ledger ADR-0125).
+var AlertKindNames = []string{
+	"consent_expiring", "commitment_amount_changed", "unmatched_overdue", "commitment_due_soon", "bank_refresh_failing",
+	"budget_near", "budget_over", "unusual_payment", "recurring_found", "contract_ending", "assistant_stopped",
+	"low_balance", "charged_twice", "job_failing",
+}
 
 // SettingsApplyState says whether a group's values are in force: applied, failed (a component could not rebuild after
 // the last write; Code is a stable error code, never a value) or restart_required.
@@ -103,7 +120,11 @@ func (g SettingsGroup) Member(name string, out any) (bool, error) {
 func settingsPath(group string) (string, error) {
 	switch group {
 	case SettingsReporting, SettingsBanking, SettingsRates, SettingsMerchantEnrichment, SettingsAuth, SettingsOIDC,
-		SettingsPulse, SettingsMCP, SettingsLogging, SettingsAlerts:
+		SettingsPulse, SettingsMCP, SettingsLogging, SettingsAlerts,
+		SettingsJobs, SettingsAssistant, SettingsLearning, SettingsAppearance, SettingsLogos:
+		return "/settings/" + group, nil
+	}
+	if kind, ok := strings.CutPrefix(group, SettingsAlertKindPrefix); ok && slices.Contains(AlertKindNames, kind) {
 		return "/settings/" + group, nil
 	}
 	return "", fmt.Errorf("%q is not a settings group", group)

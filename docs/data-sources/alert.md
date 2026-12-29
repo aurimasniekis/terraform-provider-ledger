@@ -3,12 +3,12 @@
 page_title: "ledger_alert Data Source - ledger"
 subcategory: ""
 description: |-
-  One in-app alert. Needs the decisions:read grant. A commitment_amount_changed alert carries the amount of the matched bank payment in facts and message. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
+  One in-app alert. Needs the decisions:read grant. A commitment_amount_changed alert carries the amount of the matched bank payment in facts and message. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts leave facts, message and model_text null unless include_bank_amounts is true.
 ---
 
 # ledger_alert (Data Source)
 
-One in-app alert. Needs the `decisions:read` grant. A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly.
+One in-app alert. Needs the `decisions:read` grant. A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts leave `facts`, `message` and `model_text` null unless `include_bank_amounts` is true.
 
 ## Example Usage
 
@@ -29,16 +29,20 @@ data "ledger_alert" "one" {
 
 - `id` (String) The alert identifier (a ULID).
 
+### Optional
+
+- `include_bank_amounts` (Boolean) Also read `facts`, `message` and `model_text` of the kinds that quote bank amounts (`low_balance`, `unusual_payment`, `charged_twice`, `budget_near`, `budget_over`, `recurring_found`) into the Terraform state. They are null when unset or `false`.
+
 ### Read-Only
 
 - `closed_at` (String) When it was closed, or null.
 - `created_at` (String) When it was raised (RFC 3339, UTC).
 - `facts` (String) The exact values behind the alert, as text with their currencies, as the API's JSON object.
-- `kind` (String) consent_expiring, commitment_amount_changed or unmatched_overdue.
+- `kind` (String) `consent_expiring`, `commitment_amount_changed`, `unmatched_overdue`, `commitment_due_soon`, `bank_refresh_failing`, `budget_near`, `budget_over`, `unusual_payment`, `recurring_found`, `contract_ending`, `assistant_stopped`, `low_balance`, `charged_twice`, `job_failing` (a Ledger up to 0.1.7 has only the first three).
 - `message` (String) Ledger's wording of the facts.
 - `model_text` (Attributes) Wording a model wrote, or null. (see [below for nested schema](#nestedatt--model_text))
 - `object_id` (String) The object it is about.
-- `object_type` (String) bank_connection, commitment or occurrence.
+- `object_type` (String) bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.
 - `state` (String) open, dismissed or resolved.
 - `version` (Number) The version.
 

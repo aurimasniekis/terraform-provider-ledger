@@ -62,7 +62,7 @@ Read-Only:
 - `id` (String) The alias identifier.
 - `key` (String) The name as matched: NFC, white space collapsed, lower case.
 - `name` (String) The alias name.
-- `origin` (String) `user`, `decision` or `upgrade`.
+- `origin` (String) `user`, `decision`, `upgrade` or `assistant`.
 
 
 <a id="nestedatt--items--category"></a>

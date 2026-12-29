@@ -37,6 +37,7 @@ func NewMerchantResource() resource.Resource { return &merchantResource{} }
 type merchantModel struct {
 	ID          types.String `tfsdk:"id"`
 	DisplayName types.String `tfsdk:"display_name"`
+	Domain      types.String `tfsdk:"domain"`
 	Archived    types.Bool   `tfsdk:"archived"`
 	MergedInto  types.String `tfsdk:"merged_into"`
 	Version     types.Int64  `tfsdk:"version"`
@@ -61,6 +62,11 @@ func (r *merchantResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"display_name": schema.StringAttribute{Required: true, Validators: []validator.String{merchantNameValidator()},
 				MarkdownDescription: "The name shown for the merchant, 1 to 200 characters. Ledger trims it, collapses white space and normalises Unicode (NFC), so write it that way. " +
 					"A name that another merchant already has as an alias is refused (`merchant_alias_taken`): merge the two in Ledger instead."},
+			"domain": schema.StringAttribute{Optional: true, Computed: true,
+				Validators:    []validator.String{domainValidator()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseNonNullStateForUnknown()},
+				MarkdownDescription: "The merchant's website as a bare host name, such as `example.com`; a logo is looked up for it while logos are on. " +
+					"`\"\"` takes it away. Leave it out to keep whatever it has: a website set in Ledger is then not a difference. " + newerLedgerNote},
 			"archived": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false),
 				MarkdownDescription: "Whether the merchant is archived. An archived merchant keeps its aliases and every assignment, and takes nothing new by identifier. " +
 					"Archive instead of destroying when anything refers to it. " +
@@ -79,8 +85,9 @@ func (r *merchantResource) Configure(_ context.Context, req resource.ConfigureRe
 	r.client = clientFromProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
-func merchantModelFrom(m client.Merchant) merchantModel {
-	return merchantModel{ID: types.StringValue(m.ID), DisplayName: types.StringValue(m.DisplayName), Archived: types.BoolValue(m.Archived),
+// merchantModelFrom builds the state; written is the domain planned or in state (see clearable).
+func merchantModelFrom(m client.Merchant, written types.String) merchantModel {
+	return merchantModel{ID: types.StringValue(m.ID), DisplayName: types.StringValue(m.DisplayName), Domain: clearable(m.Domain, written), Archived: types.BoolValue(m.Archived),
 		MergedInto: strOrNull(m.MergedInto), Version: types.Int64Value(m.Version), ArchivedAt: strOrNull(m.ArchivedAt),
 		CreatedAt: types.StringValue(m.CreatedAt), UpdatedAt: types.StringValue(m.UpdatedAt)}
 }
@@ -112,15 +119,24 @@ func (r *merchantResource) Create(ctx context.Context, req resource.CreateReques
 		resp.Diagnostics.AddError("Creating the merchant failed", err.Error())
 		return
 	}
-	// Track the created record first so a failed archive step leaves it in state (Terraform then taints it).
-	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(m))...)
+	// Track the created record first so a failed later step leaves it in state (Terraform then taints it).
+	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(m, plan.Domain))...)
+	if known(plan.Domain) && plan.Domain.ValueString() != "" {
+		w, err := r.client.SetMerchantDomain(ctx, m.ID, m.Version, nullableString(plan.Domain))
+		if err != nil {
+			resp.Diagnostics.AddError("Setting the website of the new merchant failed", "It was created without one. "+withLookHint(err, map[string]any{"domain": nil}))
+			return
+		}
+		m = w
+		resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(m, plan.Domain))...)
+	}
 	if plan.Archived.ValueBool() {
 		a, err := r.client.ArchiveMerchant(ctx, m.ID, m.Version)
 		if err != nil {
 			resp.Diagnostics.AddError("Archiving the new merchant failed", "It was created but is not archived. "+err.Error())
 			return
 		}
-		resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(a))...)
+		resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(a, plan.Domain))...)
 	}
 }
 
@@ -139,7 +155,7 @@ func (r *merchantResource) Read(ctx context.Context, req resource.ReadRequest, r
 		resp.Diagnostics.AddError("Reading the merchant failed", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(m))...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(m, st.Domain))...)
 }
 
 func (r *merchantResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -187,6 +203,20 @@ func (r *merchantResource) Update(ctx context.Context, req resource.UpdateReques
 			return
 		}
 	}
+	if known(plan.Domain) && !plan.Domain.Equal(st.Domain) && (plan.Domain.ValueString() != "" || st.Domain.ValueString() != "") {
+		var domain *string
+		if plan.Domain.ValueString() != "" {
+			domain = nullableString(plan.Domain)
+		}
+		m, err := run(func(v int64) (client.Merchant, error) { return r.client.SetMerchantDomain(ctx, id, v, domain) })
+		if err != nil && !client.IsVersionConflict(err) {
+			resp.Diagnostics.AddError("Setting the website of the merchant failed", withLookHint(err, map[string]any{"domain": nil}))
+			return
+		}
+		if !step(m, err, "Setting the website of the merchant failed") {
+			return
+		}
+	}
 	if !haveArchived && wantArchived {
 		m, err := run(func(v int64) (client.Merchant, error) { return r.client.ArchiveMerchant(ctx, id, v) })
 		if !step(m, err, "Archiving the merchant failed") {
@@ -199,7 +229,7 @@ func (r *merchantResource) Update(ctx context.Context, req resource.UpdateReques
 			return
 		}
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(*cur))...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, merchantModelFrom(*cur, plan.Domain))...)
 }
 
 func (r *merchantResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -217,6 +247,9 @@ func (r *merchantResource) Delete(ctx context.Context, req resource.DeleteReques
 		resp.Diagnostics.AddError("The merchant was merged and cannot be deleted",
 			err.Error()+" It was merged into another merchant in Ledger, which keeps its history and aliases; a merged merchant stays archived and cannot be deleted. "+
 				"Remove it from the Terraform configuration with terraform state rm instead.")
+	case client.HasCode(err, client.CodeSortingRuleInUse):
+		resp.Diagnostics.AddError("Sorting rules use the merchant",
+			err.Error()+" Delete or change those rules (ledger_sorting_rule) first, or archive the merchant instead.")
 	case client.HasCode(err, client.CodeMerchantInUse):
 		resp.Diagnostics.AddError("The merchant is still in use",
 			err.Error()+" Decisions, active label or category assignments, an explicit no-category choice or merged merchants refer to it (labels the person removed no longer count on Ledger builds with the fix). Archive it instead (archived = true) to keep history.")

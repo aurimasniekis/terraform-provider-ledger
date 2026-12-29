@@ -36,6 +36,10 @@ var assignableObjectTypes = []client.ObjectType{client.ObjectTransaction, client
 
 const objectTypeDoc = "The kind of object: `transaction`, `commitment`, `account` or `merchant`. A merchant is addressed by its record identifier (`ledger_merchant`) and needs an API token with the administrator-only `merchants:read` and `merchants:write` grants, because merchant names derive from bank text; an archived merchant takes no new assignment. Buckets never hold merchants. Changing it replaces the resource."
 
+// learningNote is what a Ledger with sorting rules may do with a choice made here (go-ledger ADR-0123).
+const learningNote = "On a transaction whose merchant Ledger knows, a choice made here may also make a sorting rule in Ledger (see `ledger_settings_learning`); " +
+	"that rule is Ledger's, not managed by this resource, and stays when it is destroyed. "
+
 // ---- ledger_category_assignment ----
 
 type categoryAssignmentResource struct{ client *client.Client }
@@ -56,7 +60,7 @@ func (r *categoryAssignmentResource) Metadata(_ context.Context, req resource.Me
 
 func (r *categoryAssignmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The person's category decision for one object. A category is single-valued, so an object has at most one of these. " +
+		MarkdownDescription: "The person's category decision for one object. A category is single-valued, so an object has at most one of these. " + learningNote +
 			"Rules and models never replace it. **Destroying** it hands the decision back (the object's own category row is removed), so a rule or model may assign again.\n\n" +
 			"Import with `<object_type>/<object_id>`.",
 		Attributes: map[string]schema.Attribute{
@@ -198,7 +202,7 @@ func (r *labelAssignmentResource) Metadata(_ context.Context, req resource.Metad
 
 func (r *labelAssignmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "One label put on one object by the person. Labels are many-valued: an object can carry several, each its own resource. " +
+		MarkdownDescription: "One label put on one object by the person. Labels are many-valued: an object can carry several, each its own resource. " + learningNote +
 			"**Destroying** it takes the label off and Ledger records that the person removed it, so rules and models do not add it back; put it back by applying the resource again. On a merchant, that removal record does not block destroying the merchant (Ledger v0.1.0 and later; archive the merchant instead when decisions or other assignments refer to it).\n\n" +
 			"Import with `<object_type>/<object_id>/<label_id>`.",
 		Attributes: map[string]schema.Attribute{
