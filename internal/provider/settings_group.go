@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"regexp"
 	"slices"
@@ -41,6 +42,8 @@ const (
 	skBool
 	skInt
 	skList // a list of strings; order is kept
+	// skDecimal is a string that holds an exact decimal; "0.5" and "0.50" are the same value.
+	skDecimal
 )
 
 // settingsMember is one setting of a group. attr is the Terraform attribute name, key the member's name in the API.
@@ -78,6 +81,13 @@ type settingsSpec struct {
 	// ledger_<object>. group is then the object's name for messages.
 	object string
 	names  []string // the fixed set of instance names of an object
+	// groupPrefix is set for an object that is a settings group per name, at /settings/<prefix><name> (the alert
+	// kinds): its members are not all sensitive and it is documented as a settings group.
+	groupPrefix string
+	// validate, when set, refuses at plan time a member that does not go with the name.
+	validate func(name string, written map[string]bool, diags *diag.Diagnostics)
+	// newer marks a group that a Ledger up to 0.1.7 does not have.
+	newer bool
 	// effective adds the read-only effective_fields and effective_fields_by_route that Ledger computes for a decision
 	// task on every read (go-ledger S8f, ADR-0017 point 9).
 	effective bool
@@ -158,6 +168,9 @@ func (r *settingsGroupResource) what(name string) string {
 }
 
 func (r *settingsGroupResource) get(ctx context.Context, name string) (client.SettingsGroup, error) {
+	if r.spec.groupPrefix != "" {
+		return r.client.GetSettingsGroup(ctx, r.spec.groupPrefix+name)
+	}
 	if r.spec.object != "" {
 		return r.client.GetDecisionObject(ctx, r.spec.object, name)
 	}
@@ -165,6 +178,9 @@ func (r *settingsGroupResource) get(ctx context.Context, name string) (client.Se
 }
 
 func (r *settingsGroupResource) update(ctx context.Context, name string, version int64, patch map[string]any) (client.SettingsGroup, error) {
+	if r.spec.groupPrefix != "" {
+		return r.client.UpdateSettingsGroup(ctx, r.spec.groupPrefix+name, version, patch)
+	}
 	if r.spec.object != "" {
 		return r.client.UpdateDecisionObject(ctx, r.spec.object, name, version, patch)
 	}
@@ -172,6 +188,9 @@ func (r *settingsGroupResource) update(ctx context.Context, name string, version
 }
 
 func (r *settingsGroupResource) reset(ctx context.Context, name string, version int64, reclassify bool) (client.SettingsGroup, error) {
+	if r.spec.groupPrefix != "" {
+		return r.client.ResetSettingsGroup(ctx, r.spec.groupPrefix+name, version, reclassify)
+	}
 	if r.spec.object != "" {
 		return r.client.ResetDecisionObject(ctx, r.spec.object, name, version)
 	}
@@ -190,7 +209,28 @@ var (
 	_ resource.ResourceWithConfigure   = (*settingsGroupResource)(nil)
 	_ resource.ResourceWithImportState = (*settingsGroupResource)(nil)
 	_ resource.ResourceWithModifyPlan  = (*settingsGroupResource)(nil)
+
+	_ resource.ResourceWithValidateConfig = (*settingsGroupResource)(nil)
 )
+
+// ValidateConfig runs the spec's own check of which members go with which name.
+func (r *settingsGroupResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	if r.spec.validate == nil {
+		return
+	}
+	var name types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("name"), &name)...)
+	if !known(name) {
+		return
+	}
+	written := map[string]bool{}
+	for _, m := range r.spec.members {
+		v, diags := getMember(ctx, req.Config, m)
+		resp.Diagnostics.Append(diags...)
+		written[m.attr] = v != nil && !v.IsNull()
+	}
+	r.spec.validate(name.ValueString(), written, &resp.Diagnostics)
+}
 
 func newSettingsGroupResource(spec settingsSpec) func() resource.Resource {
 	return func() resource.Resource { return &settingsGroupResource{spec: spec} }
@@ -286,11 +326,15 @@ func codeList(names []string) string {
 }
 
 func settingsCommonDoc(s settingsSpec) string {
-	if s.object != "" {
+	if s.object != "" && s.groupPrefix == "" {
 		return decisionCommonDoc(s)
 	}
 	var b strings.Builder
-	b.WriteString("**One resource per group, one per Ledger.** Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. ")
+	if s.groupPrefix != "" {
+		b.WriteString("**One resource per name, one per Ledger.** The set of names is fixed by Ledger and each group always exists, so creating this resource adopts it: it reads it and writes only the members written here. ")
+	} else {
+		b.WriteString("**One resource per group, one per Ledger.** Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. ")
+	}
 	b.WriteString("A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. ")
 	b.WriteString("**Destroying the resource resets the whole group** (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.\n\n")
 	b.WriteString("A member that Ledger's configuration (flags, environment, `.env` or YAML) sets is *pinned*: it takes precedence over the API, Ledger refuses to write it (`setting_pinned`), and the plan shows the difference until the member is removed here or from the configuration. See `sources` and `pinned`.\n\n")
@@ -299,6 +343,13 @@ func settingsCommonDoc(s settingsSpec) string {
 		needs = "`integrations:read` and `integrations:write` (administrator-only)"
 	}
 	b.WriteString("Needs an API token with the " + needs + " grants. Members marked *sensitive* (those that send data out, change sign-in or are secrets) need **the root token of the root account**; any other token is refused with `root_token_required`.\n\n")
+	if s.newer {
+		b.WriteString(newerLedgerNote + "\n\n")
+	}
+	if s.groupPrefix != "" {
+		b.WriteString("Import with the name: `terraform import ledger_" + s.object + ".example " + s.names[0] + "`. Import adopts every member stored through the API (source `api`).")
+		return b.String()
+	}
 	b.WriteString("Import with the group name: `terraform import ledger_settings_" + s.group + ".example " + s.group + "`. Import adopts every member stored through the API (source `api`).")
 	return b.String()
 }
@@ -447,8 +498,17 @@ func sameText(kind settingsKind, a, b string) bool {
 		return ea == nil && eb == nil && da == db
 	case skText:
 		return strings.TrimSpace(a) == strings.TrimSpace(b)
+	case skDecimal:
+		return sameDecimal(a, b)
 	}
 	return a == b
+}
+
+// sameDecimal compares two exact decimal strings as numbers, without a float.
+func sameDecimal(a, b string) bool {
+	x, okx := new(big.Rat).SetString(a)
+	y, oky := new(big.Rat).SetString(b)
+	return a == b || (okx && oky && x.Cmp(y) == 0)
 }
 
 func presentValue(v attr.Value) bool { return v != nil && !v.IsNull() && !v.IsUnknown() }
@@ -641,6 +701,8 @@ func (r *settingsGroupResource) errDetail(err error) string {
 		return versionConflictDetail(err)
 	case ae.Code == client.CodeSettingPinned:
 		return detail + " A configuration layer of Ledger (a flag, the environment, a .env file or YAML) sets that member, so the API cannot change it. Remove it from this resource, or from Ledger's configuration."
+	case r.spec.newer && ae.Status == http.StatusNotFound:
+		return detail + " This Ledger has no such settings group: it needs Ledger 0.1.8 or newer."
 	case ae.Code == client.CodeSecretUnreadable:
 		return detail + " A stored secret does not open with Ledger's key-encryption key. Write it again by raising its *_wo_version, or run 'ledger settings reseal' on the host."
 	case ae.Code == client.CodeReclassificationRequired:
@@ -704,7 +766,8 @@ func (r *settingsGroupResource) Read(ctx context.Context, req resource.ReadReque
 	}
 	g, err := r.get(ctx, name)
 	if err != nil {
-		if client.IsNotFound(err) {
+		// A group always exists, so a 404 for a newer one is a Ledger without it, not a removed object.
+		if client.IsNotFound(err) && !r.spec.newer {
 			resp.State.RemoveResource(ctx)
 			return
 		}

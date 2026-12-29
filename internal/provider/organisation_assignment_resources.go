@@ -36,6 +36,11 @@ var assignableObjectTypes = []client.ObjectType{client.ObjectTransaction, client
 
 const objectTypeDoc = "The kind of object: `transaction`, `commitment`, `account` or `merchant`. A merchant is addressed by its record identifier (`ledger_merchant`) and needs an API token with the administrator-only `merchants:read` and `merchants:write` grants, because merchant names derive from bank text; an archived merchant takes no new assignment. Buckets never hold merchants. Changing it replaces the resource."
 
+// learningNote is what a Ledger with sorting rules may do with a category choice made here (go-ledger ADR-0123).
+// Only the category route calls Ledger's learning; a label choice never makes a sorting rule.
+const learningNote = "On a transaction whose merchant Ledger knows, a choice made here may also make a sorting rule in Ledger (see `ledger_settings_learning`); " +
+	"that rule is Ledger's, not managed by this resource, and stays when it is destroyed. "
+
 // ---- ledger_category_assignment ----
 
 type categoryAssignmentResource struct{ client *client.Client }
@@ -56,7 +61,7 @@ func (r *categoryAssignmentResource) Metadata(_ context.Context, req resource.Me
 
 func (r *categoryAssignmentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The person's category decision for one object. A category is single-valued, so an object has at most one of these. " +
+		MarkdownDescription: "The person's category decision for one object. A category is single-valued, so an object has at most one of these. " + learningNote +
 			"Rules and models never replace it. **Destroying** it hands the decision back (the object's own category row is removed), so a rule or model may assign again.\n\n" +
 			"Import with `<object_type>/<object_id>`.",
 		Attributes: map[string]schema.Attribute{

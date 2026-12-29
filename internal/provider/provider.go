@@ -185,6 +185,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewBankApplicationResource,
 		// What an account is for, and which purposes count toward the balance (ADR-0020).
 		NewAccountPurposeResource, NewPurposeCountingResource,
+		// Budgets, sorting rules and contracts (ADR-0022).
+		NewBudgetResource, NewSortingRuleResource, NewContractResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	resources = append(resources, settingsGroupResources()...)
@@ -216,5 +218,7 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewRuleDataSource, NewRulesDataSource,
 		// Decision consents (task TS3, ADR-0017); the provider and task data sources are added below.
 		NewDecisionConsentDataSource, NewDecisionConsentsDataSource,
+		// Budgets, sorting rules and contracts (ADR-0022).
+		NewBudgetDataSource, NewBudgetsDataSource, NewSortingRuleDataSource, NewSortingRulesDataSource, NewContractDataSource,
 	}, decisionObjectDataSources()...), reportDataSources()...)
 }

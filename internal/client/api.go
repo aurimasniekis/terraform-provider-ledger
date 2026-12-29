@@ -43,6 +43,9 @@ type APIError struct {
 	// Field is the member a validation error is about, and Fields lists every invalid member when there are several.
 	Field  string
 	Fields []FieldError
+	// SortingRules names the sorting rules that stand in the way (sorting_rule_conflict, sorting_rule_in_use and a
+	// definition_in_use that rules cause).
+	SortingRules []string
 }
 
 // FieldError is one invalid member of a validation error.
@@ -73,6 +76,9 @@ func (e *APIError) Error() string {
 	}
 	if e.Message != "" {
 		fmt.Fprintf(&b, ": %s", e.Message)
+	}
+	if len(e.SortingRules) > 0 {
+		fmt.Fprintf(&b, " (sorting rules %s)", strings.Join(e.SortingRules, ", "))
 	}
 	if e.RequestID != "" {
 		fmt.Fprintf(&b, " (request %s)", e.RequestID)
@@ -222,17 +228,23 @@ func (c *Client) send(ctx context.Context, req *http.Request) (*http.Response, e
 func decodeError(resp *http.Response, raw []byte) error {
 	ae := &APIError{Status: resp.StatusCode, RequestID: resp.Header.Get("X-Request-ID")}
 	var env struct {
-		Code           string       `json:"code"`
-		Message        string       `json:"message"`
-		Field          string       `json:"field"`
-		Errors         []FieldError `json:"errors"`
-		RequestID      string       `json:"request_id"`
+		Code         string       `json:"code"`
+		Message      string       `json:"message"`
+		Field        string       `json:"field"`
+		Errors       []FieldError `json:"errors"`
+		RequestID    string       `json:"request_id"`
+		SortingRules []struct {
+			ID string `json:"id"`
+		} `json:"sorting_rules"`
 		Reconciliation *struct {
 			CurrentVersion int64 `json:"current_version"`
 		} `json:"reconciliation"`
 	}
 	if json.Unmarshal(raw, &env) == nil {
 		ae.Code, ae.Message, ae.Field, ae.Fields = env.Code, env.Message, env.Field, env.Errors
+		for _, r := range env.SortingRules {
+			ae.SortingRules = append(ae.SortingRules, r.ID)
+		}
 		if env.RequestID != "" {
 			ae.RequestID = env.RequestID
 		}

@@ -1,5 +1,11 @@
 package provider
 
+import (
+	"slices"
+
+	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
+)
+
 // The read-only views added after the first release: what needs attention, money in and out, payment match counts,
 // in-app alerts and model suggestions (ADR-0021). The last two are read here and decided on in Ledger.
 
@@ -7,14 +13,27 @@ func modelRef(d string) node {
 	return obj(d, f("provider", rstr("The model provider.")), f("model", rstr("The model.")), f("label", rstr("provider/model, the text to show after \"suggested by\".")))
 }
 
-// alertStateNote is the state note of the alert data sources: an alert can quote a matched bank payment.
+// alertStateNote is the state note of the alert data sources: an alert can quote what the bank reported.
 const alertStateNote = " A `commitment_amount_changed` alert carries the amount of the matched bank payment in `facts` and `message`. " +
-	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly."
+	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts " +
+	"leave `facts`, `message` and `model_text` null unless `include_bank_amounts` is true."
+
+// bankAmountKinds are the alert kinds added in Ledger 0.1.8 whose facts and wording quote bank amounts: a balance, a payment
+// or what was spent. commitment_amount_changed is older and stays as it was, so that an existing state does not change.
+var bankAmountKinds = []string{"low_balance", "unusual_payment", "charged_twice", "budget_near", "budget_over", "recurring_found"}
+
+func redactAlert(a map[string]any) {
+	if kind, _ := a["kind"].(string); slices.Contains(bankAmountKinds, kind) {
+		delete(a, "facts")
+		delete(a, "message")
+		delete(a, "model_text")
+	}
+}
 
 func alertNode() node {
 	return obj("An alert Ledger raised itself. message is Ledger's own wording; model_text is optional wording a model wrote, never a replacement.",
-		f("id", rstr("The alert identifier.")), f("kind", rstr("consent_expiring, commitment_amount_changed or unmatched_overdue.")),
-		f("object_type", rstr("bank_connection, commitment or occurrence.")), f("object_id", rstr("The object it is about.")),
+		f("id", rstr("The alert identifier.")), f("kind", rstr(codeList(client.AlertKindNames)+" (a Ledger up to 0.1.7 has only the first three).")),
+		f("object_type", rstr("bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.")), f("object_id", rstr("The object it is about.")),
 		f("facts", rawJSON("The exact values behind the alert, as text with their currencies, as the API's JSON object.")),
 		f("message", rstr("Ledger's wording of the facts.")),
 		f("model_text", obj("Wording a model wrote, or null.", f("text", rstr("The wording.")), f("provider", rstr("The model provider.")), f("model", rstr("The model.")),
@@ -68,6 +87,7 @@ var reviewReports = []report{
 				f("suggested", integer("Awaiting a decision.")), f("needs_review", integer("Open matches whose bank transaction can no longer back them.")),
 				f("to_review", integer("Matches to review, each once.")))),
 			f("suggestions_pending", integer("Pending model suggestions (decisions:read), or null.")),
+			f("assistant_questions", integer("Open questions of the assistant (sorting:read), or null; null from a Ledger up to 0.1.7.")),
 			f("alerts_open", list("Open alerts per kind (decisions:read), kinds with none left out; or null.", obj("", f("kind", rstr("The kind.")), f("count", integer("Open alerts."))))),
 			f("connections", obj("Bank connections (connections:read), or null.", f("needs_action", integer("Failed or needing a reconnect.")), f("consent_expiring", integer("Consent ending soon.")))),
 			f("unmatched_outgoing", obj("Booked outgoing transactions without an open payment match, or null. Not a statement that a payment is missing.",
@@ -85,7 +105,7 @@ var reviewReports = []report{
 		out: []field{
 			f("as_of", rstr("The date it was computed for.")), f("partial_month", rbool("True for the current month, counted through as_of.")),
 			f("period", spanNode("The days counted.")), f("compare_to", spanNode("The days of the previous month compared with.")),
-			f("transfer_detection", obj("Whether own transfers are recognised.", f("automatic", rbool("Always false today.")), f("note", rstr("What that means.")))),
+			f("transfer_detection", obj("Whether own transfers are recognised.", f("automatic", rbool("Whether own transfers are left out without a mark: true from Ledger 0.1.8, which leaves out both sides of a pair whose kind is own_transfer and whose other side is found in another account; false with Ledger 0.1.7 or older.")), f("note", rstr("What that means.")))),
 			f("notice", rstr("The server's own caution.")),
 			f("currencies", list("One entry per currency.", obj("",
 				f("currency", rstr("The currency of every amount in this entry.")), f("money_in", money("Money in.")), f("money_out", money("Money out, as a positive amount.")),
@@ -93,8 +113,8 @@ var reviewReports = []report{
 				f("previous_money_in", money("Money in of the compared span.")), f("previous_money_out", money("Money out of the compared span.")),
 				f("previous_transaction_count", integer("Transactions of the compared span.")),
 				f("weekly", list("The period by week.", weekNode())), f("previous_weekly", list("The compared span by week.", weekNode())),
-				f("own_transfers_excluded", flowNode("Transactions you marked as own transfers, left out of the figures.")),
-				f("possible_own_transfers", flowNode("Pairs that look like own transfers; they still count.",
+				f("own_transfers_excluded", flowNode("Transactions left out of the figures as own transfers: marked by you, or, from Ledger 0.1.8, both sides of a pair the kind and the pairing show.")),
+				f("possible_own_transfers", flowNode("Transactions that may be own transfers; they still count. From Ledger 0.1.8 they have only one of the two proofs, or a pair found by the pairing alone.",
 					f("pairs", list("The pairs.", obj("", f("amount", money("The amount.")), f("out", pairSide("The outgoing side.")), f("in", pairSide("The incoming side."))))))),
 				f("excluded", obj("Transactions of the period that do not count, by reason.", f("pending", integer("Pending.")), f("cancelled", integer("Cancelled.")),
 					f("other", integer("Other status.")), f("superseded", integer("Superseded.")), f("no_longer_reported", integer("No longer reported.")))),
@@ -120,13 +140,13 @@ var reviewReports = []report{
 			{name: "kind", param: "kind", kind: inStrList, desc: "Only these kinds."},
 			sIn("object_type", "object_type", "Only alerts about this kind of object."), sIn("object_id", "object_id", "Only alerts about this object."),
 		},
-		items: alertNode(),
+		items: alertNode(), bankAmounts: redactAlert,
 	},
 	{
 		typeName: "alert", path: "/alerts/{id}",
 		desc:   "One in-app alert. Needs the `decisions:read` grant." + alertStateNote,
 		inputs: []input{{name: "id", required: true, isID: true, desc: "The alert identifier (a ULID)."}},
-		out:    without(alertNode().fields, "id"),
+		out:    without(alertNode().fields, "id"), bankAmounts: redactAlert,
 	},
 	{
 		typeName: "suggestions", path: "/suggestions", paged: true,

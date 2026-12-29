@@ -130,7 +130,9 @@ var reports = []report{
 			f("name", rstr("The source name.")), f("kind", rstr("local or remote.")), f("enabled", rbool("Whether it is enabled.")),
 			f("description", rstr("What it does.")), f("sends_off_machine", list("What leaves the machine when it is used.", rstr(""))),
 			f("attribution", rstr("Attribution text the source requires, or null.")), f("stores_logo_ref", rbool("Whether a logo reference is stored.")),
-			f("retention_hours", integer("How long results are kept, or null.")))))},
+			f("retention_hours", integer("How long results are kept, or null.")),
+			f("paused", rstr("Why the source is paused (out_of_credits or key_refused), or null.")),
+			f("paused_until", rstr("Until when, or null.")))))},
 	},
 	{
 		typeName: "rates_status", path: "/rates/status",

@@ -39,6 +39,7 @@ data "ledger_merchant" "by_id" {
 - `archived_at` (String) When it was archived (RFC 3339, UTC), or null.
 - `category` (Attributes) Its category, or null. (see [below for nested schema](#nestedatt--category))
 - `created_at` (String) When it was created (RFC 3339, UTC).
+- `domain` (String) The merchant's website (a host name), or null. Not part of the list, `ledger_merchants`.
 - `labels` (Attributes List) Its labels. (see [below for nested schema](#nestedatt--labels))
 - `merged_into` (String) The identifier of the merchant it was merged into, or null.
 - `organisation_redacted` (Boolean) True when the token lacks `organisation:read`, so category is null and labels empty.
@@ -55,7 +56,7 @@ Read-Only:
 - `id` (String) The alias identifier.
 - `key` (String) The name as matched: NFC, white space collapsed, lower case.
 - `name` (String) The alias name.
-- `origin` (String) `user`, `decision` or `upgrade`.
+- `origin` (String) `user`, `decision`, `upgrade` or `assistant`.
 
 
 <a id="nestedatt--category"></a>

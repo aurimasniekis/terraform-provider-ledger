@@ -1,8 +1,13 @@
 package provider
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
+	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
@@ -33,6 +38,12 @@ func mDecimal(attr, key, desc string, sensitive bool, pattern, msg string) setti
 	return settingsMember{attr: attr, key: key, kind: skString, desc: desc, sensitive: sensitive, pattern: regexp.MustCompile(pattern), patternMsg: msg}
 }
 func noPaddingList(m settingsMember) settingsMember { m.noPadding = true; return m }
+
+// mAmount is an exact decimal of zero or more, compared as a number.
+func mAmount(attr, key, desc string, sensitive bool) settingsMember {
+	return settingsMember{attr: attr, key: key, kind: skDecimal, desc: desc, sensitive: sensitive, pattern: nonNegDecimalRegexp,
+		patternMsg: "must be an exact decimal of zero or more written as a string, for example \"0.50\""}
+}
 func mEnum(attr, key, desc string, sensitive bool, values ...string) settingsMember {
 	return settingsMember{attr: attr, key: key, kind: skString, desc: desc, sensitive: sensitive, oneOf: values}
 }
@@ -159,12 +170,110 @@ var settingsSpecs = []settingsSpec{
 	},
 	{
 		group: "alerts", grant: "settings",
-		desc: "The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Until the alerts feature consumes the group, Ledger reports `apply_state` as `restart_required`.",
+		desc: "The alert settings of Ledger: where alerts are delivered, how far ahead a consent expiry is reported and how often alerts are evaluated. Each kind of alert has settings of its own (`ledger_settings_alert_kind`).",
 		members: []settingsMember{
 			mList("channels", "channels", "The channels alerts are delivered through. Sensitive: it names where alert data is sent.", true),
 			mNum("consent_horizon_days", "consent_horizon_days", "How many days ahead a consent expiry is reported.", false),
 			mDur("interval", "interval", "How often alerts are evaluated.", false),
 		},
+	},
+	{
+		group: "jobs", grant: "settings", newer: true,
+		desc: "The background-job settings of Ledger: how long the history of job runs is kept.",
+		members: []settingsMember{
+			mDur("retention", "retention", "How long runs and their log lines are kept.", false),
+		},
+	},
+	{
+		group: "assistant", grant: "integrations", newer: true,
+		desc: "The assistant of Ledger (go-ledger ADR-0122), which reads transactions with Claude. It **sends data out and costs money**, so every member is sensitive. " +
+			"Switching it on here sends nothing until consent is recorded in Ledger itself, which this provider does not do. The API key is write-only: use `api_key_wo` and `api_key_wo_version`. " +
+			"A long-term Claude token is a deployment setting of the host and cannot be set through the API.",
+		members: []settingsMember{
+			mFlag("enabled", "enabled", "Whether the assistant is on.", true),
+			mEnum("credential", "credential", "Which credential is used: the API key, or the token set on the host.", true, "api_key", "oauth_token"),
+			mText("model", "model", "The model identifier.", true),
+			mEnum("schedule", "schedule", "When it reads new transactions.", true, "after_refresh", "on_request"),
+			mFlag("send_counterparty", "send_counterparty", "Whether the name of the other party is sent.", true),
+			mFlag("skip_transfers", "skip_transfers", "Whether transfers are kept from being sent.", true),
+			mFlag("allow_titles", "allow.titles", "Whether it may write titles.", true),
+			mFlag("allow_categories", "allow.categories", "Whether it may set categories.", true),
+			mFlag("allow_new_labels", "allow.new_labels", "Whether it may create labels.", true),
+			mFlag("allow_merchants", "allow.merchants", "Whether it may name and create merchants.", true),
+			mFlag("allow_commitments", "allow.commitments", "Whether it may suggest commitments.", true),
+			mNum("limits_batch", "limits.batch", "The most transactions in one session.", true),
+			mNum("limits_turns", "limits.turns", "The most turns in one session.", true),
+			mDur("limits_session_time", "limits.session_time", "The longest one session runs.", true),
+			mAmount("limits_session_cost", "limits.session_cost", "The most one session may cost, in US dollars.", true),
+			mNum("limits_daily", "limits.daily", "The most transactions read in one day.", true),
+			mAmount("limits_monthly_cost", "limits.monthly_cost", "The most a calendar month may cost, in US dollars.", true),
+		},
+		secrets: []settingsSecret{{name: "api_key", desc: "The Anthropic API key, passed only to the assistant's program."}},
+	},
+	{
+		group: "learning", grant: "settings", newer: true,
+		desc: "What Ledger does with a choice you make: make a sorting rule at once, ask first, or neither (go-ledger ADR-0123).",
+		members: []settingsMember{
+			mEnum("mode", "mode", "`automatic` makes the rule at once, `ask` proposes it, `off` does neither.", false, "automatic", "ask", "off"),
+		},
+	},
+	{
+		group: "appearance", grant: "settings", newer: true,
+		desc: "How Ledger looks to the people who use it.",
+		members: []settingsMember{
+			mFlag("icons", "icons", "Whether icons are loaded from the public icon service; while off the browser never contacts it.", false),
+		},
+	},
+	{
+		group: "logos", grant: "integrations", newer: true,
+		desc: "Company logos from logo.dev. Ledger sends a merchant's website to logo.dev and keeps the picture. The secret key is write-only: use `api_key_wo` and `api_key_wo_version`.",
+		members: []settingsMember{
+			mFlag("enabled", "enabled", "Whether logos are fetched.", true),
+		},
+		secrets: []settingsSecret{{name: "api_key", desc: "The secret key of a logo.dev account, sent only to logo.dev."}},
+	},
+}
+
+// alertKindMembers says which value of its own each alert kind has, if any (go-ledger ADR-0125).
+var alertKindMembers = map[string][]string{
+	"consent_expiring": {"days"}, "commitment_amount_changed": nil, "unmatched_overdue": {"days"}, "commitment_due_soon": {"days"},
+	"bank_refresh_failing": {"hours"}, "budget_near": {"percent"}, "budget_over": nil, "unusual_payment": {"times"},
+	"recurring_found": nil, "contract_ending": {"days"}, "assistant_stopped": nil, "low_balance": {"amount", "currency"},
+	"charged_twice": {"days"}, "job_failing": {"times"},
+}
+
+// validateAlertKind refuses a value that the kind does not have.
+func validateAlertKind(name string, written map[string]bool, diags *diag.Diagnostics) {
+	own, ok := alertKindMembers[name]
+	if !ok {
+		return
+	}
+	for _, a := range []string{"days", "hours", "percent", "times", "amount", "currency"} {
+		if written[a] && !slices.Contains(own, a) {
+			has := "no value of its own"
+			if len(own) > 0 {
+				has = strings.Join(own, " and ")
+			}
+			diags.AddAttributeError(path.Root(a), "Not a setting of this kind", fmt.Sprintf("The alert kind %s has no %s; it has %s.", name, a, has))
+		}
+	}
+}
+
+var alertKindSpec = settingsSpec{
+	object: "settings_alert_kind", group: "alert_kinds", groupPrefix: client.SettingsAlertKindPrefix, grant: "settings", newer: true,
+	names: client.AlertKindNames, validate: validateAlertKind,
+	desc: "The settings of one **kind of alert** (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: " +
+		"`days` for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending and charged_twice; `hours` for bank_refresh_failing; " +
+		"`percent` for budget_near; `times` for unusual_payment and job_failing; `amount` and `currency` for low_balance; none for the others.",
+	members: []settingsMember{
+		mFlag("enabled", "enabled", "Whether the kind is raised. Switching it off resolves its open alerts at the next check.", false),
+		mEnum("pulse", "pulse", "Whether a new alert is also sent to Pulse; `default` follows `channels` of `ledger_settings_alerts`.", true, "default", "on", "off"),
+		mNum("days", "days", "A number of days. For consent_expiring, 0 follows `consent_horizon_days`.", false),
+		mNum("hours", "hours", "A number of hours.", false),
+		mNum("percent", "percent", "A percentage.", false),
+		mNum("times", "times", "A multiple, or a number of failures in a row.", false),
+		mAmount("amount", "amount", "The balance below which the alert is raised.", false),
+		{attr: "currency", key: "currency", kind: skString, desc: "The ISO 4217 currency of `amount`.", pattern: currencyRegexp, patternMsg: "must be an ISO 4217 currency code of three upper-case letters"},
 	},
 }
 
@@ -173,7 +282,7 @@ func settingsGroupResources() []func() resource.Resource {
 	for _, s := range settingsSpecs {
 		out = append(out, newSettingsGroupResource(s))
 	}
-	return out
+	return append(out, newSettingsGroupResource(alertKindSpec))
 }
 
 // The decision providers and tasks (ADR-0017 of this repository; go-ledger ADR-0060 and ADR-0066). Every member of both

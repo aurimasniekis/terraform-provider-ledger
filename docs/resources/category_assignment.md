@@ -3,13 +3,13 @@
 page_title: "ledger_category_assignment Resource - ledger"
 subcategory: ""
 description: |-
-  The person's category decision for one object. A category is single-valued, so an object has at most one of these. Rules and models never replace it. Destroying it hands the decision back (the object's own category row is removed), so a rule or model may assign again.
+  The person's category decision for one object. A category is single-valued, so an object has at most one of these. On a transaction whose merchant Ledger knows, a choice made here may also make a sorting rule in Ledger (see ledger_settings_learning); that rule is Ledger's, not managed by this resource, and stays when it is destroyed. Rules and models never replace it. Destroying it hands the decision back (the object's own category row is removed), so a rule or model may assign again.
   Import with <object_type>/<object_id>.
 ---
 
 # ledger_category_assignment (Resource)
 
-The person's category decision for one object. A category is single-valued, so an object has at most one of these. Rules and models never replace it. **Destroying** it hands the decision back (the object's own category row is removed), so a rule or model may assign again.
+The person's category decision for one object. A category is single-valued, so an object has at most one of these. On a transaction whose merchant Ledger knows, a choice made here may also make a sorting rule in Ledger (see `ledger_settings_learning`); that rule is Ledger's, not managed by this resource, and stays when it is destroyed. Rules and models never replace it. **Destroying** it hands the decision back (the object's own category row is removed), so a rule or model may assign again.
 
 Import with `<object_type>/<object_id>`.
 

@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`3f89e8b0186a4029ad7bb7b1c81bb5be21e00d5c`** (API 1.0.0, **194 operations on 141 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit, the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
+`ae372cd6b8e55bdc01b788bb5dee319ef14571f2`** (Ledger 0.1.8, API 1.0.0, **246 operations on 179 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 11). Before that both were at `38eaf8c` (Decision 10), and before that at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -40,6 +40,7 @@ OpenAPI document of a go-ledger checkout at the commit named above (see Decision
 | Manual status override (`PUT/DELETE /occurrences/{id}/status-override`) | `ledger_occurrence_status_override`, and a data source of the same name (ADR-0011) | done (F4) |
 | Merchant review decisions (`PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`) | **Exception.** A user correction over a bank fact. **go-ledger lists bank transactions with `GET /transactions` since 92a9c06**, but these operations are a person's decisions in a review queue, not configuration to converge (see Decision 7). Revisit only if the operator decides otherwise. | exception |
 | Rules (expr-lang matching rules, `/rules`, archive and unarchive) | `ledger_rule` (`archived`, `enabled` and `confirming` attributes; destroy deletes; compile errors with line and column at plan or apply; a confirming rule is a sensitive write that needs the root token) and the data sources `ledger_rule` and `ledger_rules` (ADR-0019). Only the `matching` purpose exists in the API: categorisation rules are not served. `POST /rules/evaluate` is a dry run used for plan-time checks, not a resource. | done (TS4, ADR-0019) |
+| Budgets (`/budgets`), sorting rules (`/sorting-rules`), contracts (`/commitments/{id}/contract`) | `ledger_budget`, `ledger_sorting_rule`, `ledger_commitment_contract` and their data sources (ADR-0022) | done (ADR-0022) |
 | Account purposes (`/bank-account-purposes`, `/bank-accounts/{id}/purpose`): which purposes count toward the outlook balance, and the person's choice of what a bank account is for | `ledger_bank_account_purpose_counting`, `ledger_bank_account_purpose` and the data source `ledger_bank_account_purposes` (ADR-0020). The account itself stays a bank fact and is never declared. | done (ADR-0020) |
 
 The B1 group below (settings, rules, provider and model settings, authentication options, bank integration settings, Pulse and
@@ -135,6 +136,12 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
    - **Outlook:** `accounts[].not_counted_reason` can be `disconnected` (go-ledger ADR-0112). The provider passes the value through and its description names it.
    - **Not exposed:** the payment match members `undo` and `undo_matches`. They depend on the calling person and serve the review actions.
 
+10. **The move to the Ledger release after 0.1.7** (go-ledger `38eaf8c`, API 1.0.0), ADR-0022. 52 new operations: 13 are
+    covered (budgets, sorting rules, contracts) and 39 are exceptions, each with its reason in the index. The new
+    settings groups, the alert kinds among them, use the settings routes already listed.
+
+11. **The move to Ledger 0.1.8** (go-ledger `ae372cd`, API 1.0.0), ADR-0022. The operation set is the same 246 as at `38eaf8c` (compared by method and path), so no row changes its mapping. The responses and filters that changed are read-only, and the provider's schemas do not change: `GET /transactions` takes `transfer=left_out` and its counts carry `own_transfer_left_out`; the cash flow's `transfer_detection.automatic` is true and `own_transfers_excluded` gains `by_assistant`, with both sides of an own-transfer pair the pairing finds left out; alerts carry `subject`, a name for a person to read, which the provider does not decode, so it stays out of state (ADR-0022 Decision 7). The descriptions of the cash flow follow Ledger 0.1.8.
+
 ## Follow-up work (one worker each)
 
 - **F1** `ledger_user` and `ledger_user_password` (write-only) with data sources; destroy disables. Done: ADR-0014.
@@ -155,7 +162,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `3f89e8b0186a4029ad7bb7b1c81bb5be21e00d5c`: **194 operations on 141 paths**. One row per
+Derived against go-ledger `work` at `ae372cd6b8e55bdc01b788bb5dee319ef14571f2`: **246 operations on 179 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -354,6 +361,58 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /attention` | data source `ledger_attention` (ADR-0021) | done |
 | `GET /cash-flow` | data source `ledger_cash_flow` (ADR-0021) | done |
 | `GET /payment-matches/counts` | data source `ledger_payment_match_counts` (ADR-0021) | done |
+| `GET /budgets` | `ledger_budget` and the data sources `ledger_budget` and `ledger_budgets` (ADR-0022) | done (ADR-0022) |
+| `POST /budgets` | `ledger_budget` (ADR-0022) | done (ADR-0022) |
+| `GET /budgets/{id}` | `ledger_budget` and the data sources `ledger_budget` and `ledger_budgets` (ADR-0022) | done (ADR-0022) |
+| `PATCH /budgets/{id}` | `ledger_budget` (ADR-0022) | done (ADR-0022) |
+| `DELETE /budgets/{id}` | `ledger_budget` (ADR-0022) | done (ADR-0022) |
+| `GET /sorting-rules` | `ledger_sorting_rule` and the data sources `ledger_sorting_rule` and `ledger_sorting_rules` (ADR-0022) | done (ADR-0022) |
+| `POST /sorting-rules` | `ledger_sorting_rule` (ADR-0022) | done (ADR-0022) |
+| `GET /sorting-rules/{id}` | `ledger_sorting_rule` and the data sources `ledger_sorting_rule` and `ledger_sorting_rules` (ADR-0022) | done (ADR-0022) |
+| `PATCH /sorting-rules/{id}` | `ledger_sorting_rule` (ADR-0022) | done (ADR-0022) |
+| `DELETE /sorting-rules/{id}` | `ledger_sorting_rule` (ADR-0022) | done (ADR-0022) |
+| `GET /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
+| `PUT /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
+| `DELETE /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
+| `POST /sorting-rules/preview` | a dry run over stored bank transactions for the person writing a rule; its answer quotes bank facts | exception |
+| `GET /sorting-rules/proposals` | questions Ledger asks the person about a choice just made: a review queue (see Decision 7) | exception |
+| `GET /sorting-runs` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `POST /sorting-runs` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `POST /sorting-runs/preview` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `GET /sorting-runs/{id}` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `GET /sorting-runs/{id}/changes` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `POST /sorting-runs/{id}/stop` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `POST /sorting-runs/{id}/undo` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |
+| `GET /sorting-results` | what rules and the assistant gave single bank transactions: derived from bank facts (see Decision 7) | exception |
+| `POST /suggestion-runs` | a model run the person starts, watches or stops: an action, not state to converge | exception |
+| `GET /suggestion-runs/latest` | a model run the person starts, watches or stops: an action, not state to converge | exception |
+| `GET /suggestion-runs/preview` | a model run the person starts, watches or stops: an action, not state to converge | exception |
+| `POST /suggestion-runs/{id}/stop` | a model run the person starts, watches or stops: an action, not state to converge | exception |
+| `PUT /transactions/{id}/details/{field}` | the person's correction of how one bank transaction reads: a decision over a bank fact (see Decision 7) | exception |
+| `DELETE /transactions/{id}/details/{field}` | the person's correction of how one bank transaction reads: a decision over a bank fact (see Decision 7) | exception |
+| `PUT /transactions/{id}/fee-of` | the person's correction of how one bank transaction reads: a decision over a bank fact (see Decision 7) | exception |
+| `DELETE /transactions/{id}/fee-of` | the person's correction of how one bank transaction reads: a decision over a bank fact (see Decision 7) | exception |
+| `POST /transactions/{id}/question/answer` | answering a question of the assistant about one bank transaction: a review action (see Decision 7) | exception |
+| `GET /assistant` | the state of the assistant (availability, usage, cost): changes by itself and is not configuration. The configuration is `ledger_settings_assistant` (ADR-0022) | exception |
+| `GET /assistant/questions` | a review queue about bank transactions (see Decision 7); `ledger_attention.assistant_questions` counts it | exception |
+| `GET /assistant/consent` | the consent to send data to the assistant is given by the person in Ledger, which shows what would be sent first (ADR-0022, Decision 6) | exception |
+| `POST /assistant/consent` | an interactive consent: the person reads what is sent and accepts it in Ledger (ADR-0022, Decision 6) | exception |
+| `POST /assistant/consent/revoke` | the person's withdrawal of that consent, an action in Ledger (ADR-0022, Decision 6) | exception |
+| `GET /merchants/{id}/logo` | a picture Ledger fetched, not configuration; `ledger_merchant.domain` and `ledger_settings_logos` decide what is fetched | exception |
+| `DELETE /merchants/{id}/logo` | removing a stored picture: a person's action in Ledger | exception |
+| `POST /merchants/{id}/logo/refresh` | fetching the picture again is an action | exception |
+| `GET /spending` | a report computed from bank transactions; no data source, so that amounts from the bank do not reach state (ADR-0022, Decision 7) | exception |
+| `GET /recurring-costs` | a report computed from payments; no data source, for the same reason (ADR-0022, Decision 7) | exception |
+| `GET /commitment-proposals` | a review queue of commitments Ledger found in bank transactions (see Decision 7) | exception |
+| `POST /commitment-proposals/{id}/accept` | review workflow: accepting a proposal is the person's decision; declare the commitment with `ledger_commitment` instead | exception |
+| `POST /commitment-proposals/{id}/dismiss` | review workflow: a person's decision on a proposal | exception |
+| `GET /alert-kinds` | the kinds of alert with the sentence saying when each is raised, for the settings page; each kind's settings are `ledger_settings_alert_kind` (ADR-0022) | exception |
+| `GET /jobs` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /jobs/{job}` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /jobs/{job}/runs` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /job-runs/{id}` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /job-runs/{id}/lines` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `POST /jobs/{job}/runs` | starting a job by hand is an action | exception |
 
 ## Consequences
 
