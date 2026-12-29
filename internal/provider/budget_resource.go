@@ -112,7 +112,8 @@ func (r *budgetResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				MarkdownDescription: "The monthly amount, an exact decimal string. Required to create the budget. It shows what the budget is from its latest change on. " + budgetHistoryDoc},
 			"from_month": schema.StringAttribute{Optional: true, Validators: []validator.String{yearMonthValidator()},
 				MarkdownDescription: "The month (`YYYY-MM`) the written amount applies from; the month of the apply when unset. Changing it sends the amount again from the new month. " +
-					"It is not read back from Ledger, so it is empty after an import."},
+					"It is not read back from Ledger, so it is empty after an import. A changed `amount` is written from this month too: move `from_month` along with " +
+					"`amount` to keep what earlier months had."},
 			"notify": schema.BoolAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseNonNullStateForUnknown()},
 				MarkdownDescription: "Whether the budget alerts speak of this budget. Ledger's default is `true`."},
 			"amounts": schema.ListNestedAttribute{Computed: true, MarkdownDescription: "The history, in month order.",

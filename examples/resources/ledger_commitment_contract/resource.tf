@@ -2,7 +2,7 @@
 # Needs a Ledger newer than 0.1.7.
 resource "ledger_commitment" "car" {
   name       = "Car lease"
-  kind       = "lease"
+  kind       = "service"
   amount     = "250.00"
   currency   = "EUR"
   start_date = "2027-01-15"

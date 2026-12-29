@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -193,7 +192,7 @@ func (d *sortingRulesDataSource) Metadata(_ context.Context, req datasource.Meta
 
 func (d *sortingRulesDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	id := func(d string) schema.StringAttribute {
-		return schema.StringAttribute{Optional: true, Validators: []validator.String{idValidator(), stringvalidator.LengthAtLeast(1)}, MarkdownDescription: d}
+		return schema.StringAttribute{Optional: true, Validators: []validator.String{idValidator()}, MarkdownDescription: d}
 	}
 	resp.Schema = schema.Schema{MarkdownDescription: "Lists sorting rules, oldest first. " + newerLedgerNote + " " + sortingGrantNote,
 		Attributes: map[string]schema.Attribute{

@@ -11,8 +11,8 @@ must run in CI.
 ## Decision
 
 1. **Pinned build.** `internal/ledgertest/ledger.pin` records a full go-ledger commit and the OpenAPI `info.version` it
-   serves. The pinned commit is `3f89e8b0186a4029ad7bb7b1c81bb5be21e00d5c` (Ledger v0.1.4), a commit of go-ledger's `work` branch
-   (API 1.0.0; ADR-0005 describes the operations it serves; moved there to follow that release, ADR-0005 Decision 9; the move before it was for the account purpose resources, ADR-0020, and earlier moves are recorded in ADR-0016 to ADR-0019). Moving the pin is a reviewed change to that file.
+   serves. The pinned commit is `e1ec52940cb717b01a997886826a4d8fc83c372e`, a commit of go-ledger's `work` branch after v0.1.7
+   (API 1.0.0; ADR-0005 describes the operations it serves; moved there for the resources of ADR-0022, ADR-0005 Decision 10; the move before it was to v0.1.4, ADR-0005 Decision 9; the move before it was for the account purpose resources, ADR-0020, and earlier moves are recorded in ADR-0016 to ADR-0019). Moving the pin is a reviewed change to that file.
 2. **Built locally.** `ledgertest.Start` requires `LEDGER_ACC_SOURCE`, a go-ledger checkout. It fails unless the checkout
    is exactly at the pin with no changes to tracked files, then builds `./cmd/ledger` with `CGO_ENABLED=0`.
 3. **Isolated.** A temporary directory holds the database; the key-encryption key is a synthetic constant; both listeners
