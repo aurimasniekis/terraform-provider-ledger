@@ -4,6 +4,25 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+For the Ledger release after 0.1.7. Existing configurations and state keep working: nothing new is managed unless it is written.
+
+### Added
+
+- **Colour and icon** of categories and labels, and a merchant's **website** (`domain`); colour and icon on the category and label data sources.
+- **Budgets:** the resource `ledger_budget` (amount history, `from_month`, `notify`) and the data sources `ledger_budget` and `ledger_budgets`.
+- **Sorting rules:** the resource and data sources `ledger_sorting_rule` and `ledger_sorting_rules`. The list leaves out `words` and `title` unless `include_text` is true.
+- **Contracts:** the resource and data source `ledger_commitment_contract`.
+- **Settings:** `ledger_settings_jobs`, `_assistant`, `_learning`, `_appearance`, `_logos` and `ledger_settings_alert_kind` (one per kind of alert). API keys are write-only.
+- `ledger_attention.assistant_questions`; `paused` and `paused_until` in `ledger_merchant_sources`.
+
+### Changed
+
+- `ledger_alerts` and `ledger_alert` leave `facts`, `message` and `model_text` null for the new alert kinds that quote bank amounts, unless `include_bank_amounts` is true.
+
+### Known limitations
+
+- Everything new needs a Ledger newer than 0.1.7; with 0.1.7 the provider says so and changes nothing, except that a merchant written with a `domain` is created or renamed before its website is refused.
+
 ## [0.1.2] - 2026-12-26
 
 Follows Ledger 0.1.4: account purposes, more read-only data, and when each bank was last read successfully. Existing configurations and state keep working; updating the provider alone plans no change.

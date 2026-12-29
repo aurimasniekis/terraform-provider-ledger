@@ -38,6 +38,8 @@ resource "ledger_label" "legacy" {
 ### Optional
 
 - `archived` (Boolean) Whether the label is archived. Archiving keeps the label and every assignment to it (history stays readable) and stops anything new from using it. Archive instead of destroying when anything is assigned. Defaults to `false`.
+- `color` (String) The colour it is shown in, one of the palette names `slate`, `red`, `orange`, `amber`, `lime`, `green`, `teal`, `cyan`, `blue`, `indigo`, `violet`, `pink`. Without one Ledger gives a new label the colour the fewest others have. Leave it out to keep whatever it has: a colour chosen in Ledger is then not a difference. A colour cannot be removed. Needs a Ledger newer than 0.1.7.
+- `icon` (String) The icon, an Iconify name written `set:name` such as `mdi:basket`. `""` takes the icon away. Leave it out to keep whatever it has: an icon chosen in Ledger is then not a difference. Only the name is stored. Needs a Ledger newer than 0.1.7.
 - `reassign_to` (String) Used only when this resource is destroyed: the identifier of an active label that existing assignments move to. Without it, destroying a label that is still assigned fails with `definition_in_use`. Assignments the person made (origin user) stay the person's; assignments made by a rule or a model keep their origin. Not read back from Ledger, so it is empty after an import.
 
 ### Read-Only

@@ -27,15 +27,19 @@ type MerchantAlias struct {
 // Merchant is a merchant record as the Management API returns it. The routes need the administrator-only
 // merchants:read / merchants:write grants.
 type Merchant struct {
-	ID          string          `json:"id"`
-	DisplayName string          `json:"display_name"`
-	Aliases     []MerchantAlias `json:"aliases"`
-	Archived    bool            `json:"archived"`
-	ArchivedAt  *string         `json:"archived_at"`
-	MergedInto  *string         `json:"merged_into"`
-	Version     int64           `json:"version"`
-	CreatedAt   string          `json:"created_at"`
-	UpdatedAt   string          `json:"updated_at"`
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	// Domain is the merchant's website (host name) and DomainOrigin who said it; both are absent from a Ledger that
+	// has no logos (0.1.7 and older).
+	Domain       *string         `json:"domain"`
+	DomainOrigin *string         `json:"domain_origin"`
+	Aliases      []MerchantAlias `json:"aliases"`
+	Archived     bool            `json:"archived"`
+	ArchivedAt   *string         `json:"archived_at"`
+	MergedInto   *string         `json:"merged_into"`
+	Version      int64           `json:"version"`
+	CreatedAt    string          `json:"created_at"`
+	UpdatedAt    string          `json:"updated_at"`
 	// The list and the read also answer what uses the record and its category and labels (nil from writes).
 	Usage                *MerchantUsage `json:"usage"`
 	Category             *RecordRef     `json:"category"`
@@ -105,6 +109,17 @@ func (c *Client) RenameMerchant(ctx context.Context, id string, version int64, d
 	}
 	var m Merchant
 	err := c.do(ctx, request{Method: http.MethodPatch, Path: "/merchants/" + id, Version: version, Body: map[string]any{"display_name": displayName}, Out: &m})
+	return m, err
+}
+
+// SetMerchantDomain sets the merchant's website, based on version; nil takes it away. A new website makes Ledger
+// look for a new logo while logos are on.
+func (c *Client) SetMerchantDomain(ctx context.Context, id string, version int64, domain *string) (Merchant, error) {
+	if err := checkID("id", id); err != nil {
+		return Merchant{}, err
+	}
+	var m Merchant
+	err := c.do(ctx, request{Method: http.MethodPatch, Path: "/merchants/" + id, Version: version, Body: map[string]any{"domain": domain}, Out: &m})
 	return m, err
 }
 

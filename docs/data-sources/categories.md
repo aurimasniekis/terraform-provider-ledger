@@ -44,7 +44,9 @@ Read-Only:
 
 - `archived` (Boolean) Whether it is archived.
 - `archived_at` (String) When it was archived (RFC 3339, UTC), or null.
+- `color` (String) The palette name of its colour; null from a Ledger up to 0.1.7.
 - `created_at` (String) When it was created (RFC 3339, UTC).
+- `icon` (String) Its Iconify icon (`set:name`), or null.
 - `id` (String) The Ledger identifier.
 - `name` (String) The name.
 - `parent_id` (String) The parent category's identifier, or null for a top-level category.

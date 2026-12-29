@@ -139,7 +139,7 @@ func merchantItemSchema() map[string]schema.Attribute {
 				"id":         schema.StringAttribute{Computed: true, MarkdownDescription: "The alias identifier."},
 				"name":       schema.StringAttribute{Computed: true, MarkdownDescription: "The alias name."},
 				"key":        schema.StringAttribute{Computed: true, MarkdownDescription: "The name as matched: NFC, white space collapsed, lower case."},
-				"origin":     schema.StringAttribute{Computed: true, MarkdownDescription: "`user`, `decision` or `upgrade`."},
+				"origin":     schema.StringAttribute{Computed: true, MarkdownDescription: "`user`, `decision`, `upgrade` or `assistant`."},
 				"created_at": schema.StringAttribute{Computed: true, MarkdownDescription: "When it was added (RFC 3339, UTC)."},
 			}}},
 	}
@@ -158,6 +158,8 @@ func (d *merchantDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *merchantDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	attrs := merchantItemSchema()
+	attrs["domain"] = schema.StringAttribute{Computed: true, MarkdownDescription: "The merchant's website (a host name), or null. " +
+		"Not part of the list, `ledger_merchants`."}
 	attrs["id"] = schema.StringAttribute{Optional: true, Computed: true,
 		MarkdownDescription: "The Ledger identifier. Set `id` or `display_name`, not both.",
 		Validators:          []validator.String{idValidator(), stringvalidator.ExactlyOneOf(path.MatchRoot("id"), path.MatchRoot("display_name"))}}
@@ -224,6 +226,7 @@ func (d *merchantDataSource) Read(ctx context.Context, req datasource.ReadReques
 	} else {
 		set("display_name", name)
 	}
+	set("domain", strOrNull(found.Domain))
 	set("archived", found.Archived)
 	set("archived_at", strOrNull(found.ArchivedAt))
 	set("merged_into", strOrNull(found.MergedInto))

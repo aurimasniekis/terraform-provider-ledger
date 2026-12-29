@@ -38,6 +38,8 @@ Read-Only:
 - `enabled` (Boolean) Whether it is enabled.
 - `kind` (String) local or remote.
 - `name` (String) The source name.
+- `paused` (String) Why the source is paused (out_of_credits or key_refused), or null.
+- `paused_until` (String) Until when, or null.
 - `retention_hours` (Number) How long results are kept, or null.
 - `sends_off_machine` (List of String) What leaves the machine when it is used.
 - `stores_logo_ref` (Boolean) Whether a logo reference is stored.

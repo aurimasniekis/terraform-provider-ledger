@@ -265,7 +265,7 @@ resource "ledger_merchant" "old" {
 			{
 				PreConfig: func() {
 					ms, _ := c.ListMerchants(ctx, true)
-					cat, err := c.CreateDefinition(ctx, client.Categories, "Misc", nil)
+					cat, err := c.CreateDefinition(ctx, client.Categories, "Misc", nil, nil)
 					if err != nil {
 						t.Fatal(err)
 					}

@@ -17,6 +17,11 @@ import (
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
 )
 
+const (
+	colorDoc = "The palette name of its colour; null from a Ledger up to 0.1.7."
+	iconDoc  = "Its Iconify icon (`set:name`), or null."
+)
+
 const usedByDoc = "How many assignments the definition has: objects for a category (not its children's) or a label, members for a bucket."
 
 // definitionDataSource reads one category, label or bucket by identifier or by name.
@@ -62,7 +67,7 @@ func NewBucketsDataSource() datasource.DataSource {
 }
 
 // itemAttrTypes is the shape of one definition in a list or a single read.
-func itemAttrTypes(hasParent bool) map[string]attr.Type {
+func itemAttrTypes(hasParent, hasLook bool) map[string]attr.Type {
 	m := map[string]attr.Type{
 		"id": types.StringType, "name": types.StringType, "archived": types.BoolType, "archived_at": types.StringType,
 		"version": types.Int64Type, "created_at": types.StringType, "updated_at": types.StringType, "used_by": types.Int64Type,
@@ -70,10 +75,13 @@ func itemAttrTypes(hasParent bool) map[string]attr.Type {
 	if hasParent {
 		m["parent_id"] = types.StringType
 	}
+	if hasLook {
+		m["color"], m["icon"] = types.StringType, types.StringType
+	}
 	return m
 }
 
-func itemValue(d client.Definition, hasParent bool) (attr.Value, diag.Diagnostics) {
+func itemValue(d client.Definition, hasParent, hasLook bool) (attr.Value, diag.Diagnostics) {
 	m := map[string]attr.Value{
 		"id": types.StringValue(d.ID), "name": types.StringValue(d.Name), "archived": types.BoolValue(d.Archived),
 		"archived_at": strOrNull(d.ArchivedAt), "version": types.Int64Value(d.Version),
@@ -82,7 +90,10 @@ func itemValue(d client.Definition, hasParent bool) (attr.Value, diag.Diagnostic
 	if hasParent {
 		m["parent_id"] = strOrNull(d.ParentID)
 	}
-	return types.ObjectValue(itemAttrTypes(hasParent), m)
+	if hasLook {
+		m["color"], m["icon"] = strOrNull(d.Color), strOrNull(d.Icon)
+	}
+	return types.ObjectValue(itemAttrTypes(hasParent, hasLook), m)
 }
 
 func (d *definitionDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -109,6 +120,10 @@ func (d *definitionDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 		"created_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it was created (RFC 3339, UTC)."},
 		"updated_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When it last changed (RFC 3339, UTC)."},
 		"used_by":     schema.Int64Attribute{Computed: true, MarkdownDescription: usedByDoc},
+	}
+	if d.kind != client.Buckets {
+		attrs["color"] = schema.StringAttribute{Computed: true, MarkdownDescription: colorDoc}
+		attrs["icon"] = schema.StringAttribute{Computed: true, MarkdownDescription: iconDoc}
 	}
 	md := "Reads one Ledger " + d.typeName + " by identifier or by name."
 	if d.kind == client.Categories {
@@ -202,6 +217,10 @@ func (d *definitionDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	set("created_at", found.CreatedAt)
 	set("updated_at", found.UpdatedAt)
 	set("used_by", int64OrNull(found.UsedBy))
+	if d.kind != client.Buckets {
+		set("color", strOrNull(found.Color))
+		set("icon", strOrNull(found.Icon))
+	}
 	if d.kind == client.Categories {
 		if parent.IsNull() {
 			set("parent_id", strOrNull(found.ParentID))
@@ -239,6 +258,10 @@ func (d *definitionsDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 			MarkdownDescription: "Only the children of this category, or `none` for the top-level categories.",
 		}
 	}
+	if d.kind != client.Buckets {
+		item["color"] = schema.StringAttribute{Computed: true, MarkdownDescription: colorDoc}
+		item["icon"] = schema.StringAttribute{Computed: true, MarkdownDescription: iconDoc}
+	}
 	attrs["items"] = schema.ListNestedAttribute{
 		Computed:            true,
 		MarkdownDescription: "The matching " + d.plural + ", in creation order.",
@@ -274,14 +297,14 @@ func (d *definitionsDataSource) Read(ctx context.Context, req datasource.ReadReq
 	}
 	vals := make([]attr.Value, 0, len(items))
 	for _, it := range items {
-		v, diags := itemValue(it, d.kind == client.Categories)
+		v, diags := itemValue(it, d.kind == client.Categories, d.kind != client.Buckets)
 		resp.Diagnostics.Append(diags...)
 		vals = append(vals, v)
 	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	list, diags := types.ListValue(types.ObjectType{AttrTypes: itemAttrTypes(d.kind == client.Categories)}, vals)
+	list, diags := types.ListValue(types.ObjectType{AttrTypes: itemAttrTypes(d.kind == client.Categories, d.kind != client.Buckets)}, vals)
 	resp.Diagnostics.Append(diags...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("items"), list)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("archived"), archived)...)

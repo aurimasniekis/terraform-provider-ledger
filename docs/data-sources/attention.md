@@ -28,6 +28,7 @@ output "matches_to_review" {
 
 - `alerts_open` (Attributes List) Open alerts per kind (decisions:read), kinds with none left out; or null. (see [below for nested schema](#nestedatt--alerts_open))
 - `as_of` (String) Today in the reporting time zone.
+- `assistant_questions` (Number) Open questions of the assistant (sorting:read), or null; null from a Ledger up to 0.1.7.
 - `connections` (Attributes) Bank connections (connections:read), or null. (see [below for nested schema](#nestedatt--connections))
 - `matches` (Attributes) Payment matches (commitments:read), or null. suggested and needs_review overlap; to_review is their union. (see [below for nested schema](#nestedatt--matches))
 - `overdue` (Attributes List) Overdue per currency, never added across currencies; or null. (see [below for nested schema](#nestedatt--overdue))
