@@ -21,7 +21,7 @@ For the Ledger release after 0.1.7. Existing configurations and state keep worki
 
 ### Known limitations
 
-- Everything new needs a Ledger newer than 0.1.7; with 0.1.7 the provider says so and changes nothing.
+- Everything new needs a Ledger newer than 0.1.7; with 0.1.7 the provider says so and changes nothing, except that a merchant written with a `domain` is created or renamed before its website is refused.
 
 ## [0.1.2] - 2026-12-26
 

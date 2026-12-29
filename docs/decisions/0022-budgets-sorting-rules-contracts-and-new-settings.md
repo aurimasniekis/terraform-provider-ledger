@@ -36,6 +36,7 @@ amounts must not reach state unasked, and a Ledger 0.1.7 must keep working.
 ## Consequences
 
 - With Ledger 0.1.7 the new resources and data sources fail with a message and change nothing, with one exception:
-  creating a merchant with a `domain` creates the merchant and then fails on the website.
+  creating a merchant with a `domain`, or changing its `display_name` together with its `domain`, creates or renames the
+  merchant and then fails on the website.
 - `include_bank_amounts` is needed only for the new kinds; `commitment_amount_changed` still carries an amount.
 - The alert data sources' redaction is covered by tests against a fake server only.
