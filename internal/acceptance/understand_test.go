@@ -157,7 +157,7 @@ data "ledger_budgets" "all" {
 }
 
 func TestBudgets(t *testing.T) {
-	c := merchantFixture(t)
+	merchantFixture(t)
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{
@@ -193,12 +193,8 @@ resource "ledger_budget" "again" {
   amount   = "1"
 }
 `, ExpectError: regexp.MustCompile(`Import\s+the\s+existing`)},
+			// The alerts switch alone leaves the history as it is.
 			{
-				// The alerts switch: only where the Ledger under test has it.
-				SkipFunc: func() (bool, error) {
-					all, err := c.ListBudgets(context.Background())
-					return err == nil && len(all) > 0 && all[0].Notify == nil, err
-				},
 				Config: budgetConfig(`  from_month = "2026-09"`, `  amount = "150"
   notify = false`),
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -412,12 +408,8 @@ func TestNewerSettingsGroups(t *testing.T) {
 	})
 }
 
-// TestJobsAndAlertKindSettings runs where the Ledger under test has these groups.
 func TestJobsAndAlertKindSettings(t *testing.T) {
-	_, c := userFixture(t)
-	if _, err := c.GetSettingsGroup(context.Background(), client.SettingsJobs); client.IsNotFound(err) {
-		t.Skip("the pinned Ledger has no jobs and alert-kind settings yet")
-	}
+	userFixture(t)
 	const config = `
 resource "ledger_settings_jobs" "this" {
   retention = "720h"

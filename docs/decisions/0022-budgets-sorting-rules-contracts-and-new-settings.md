@@ -38,5 +38,4 @@ amounts must not reach state unasked, and a Ledger 0.1.7 must keep working.
 - With Ledger 0.1.7 the new resources and data sources fail with a message and change nothing, with one exception:
   creating a merchant with a `domain` creates the merchant and then fails on the website.
 - `include_bank_amounts` is needed only for the new kinds; `commitment_amount_changed` still carries an amount.
-- The budget alerts switch, the jobs settings and the alert-kind settings need a Ledger that has them; their acceptance
-  tests are skipped, or their step is, against a pinned commit without them.
+- The alert data sources' redaction is covered by tests against a fake server only.

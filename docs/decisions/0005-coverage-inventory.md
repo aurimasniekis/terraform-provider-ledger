@@ -10,7 +10,7 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`e1ec52940cb717b01a997886826a4d8fc83c372e`** (API 1.0.0, **239 operations on 173 paths**; the count is of the OpenAPI document,
+`38eaf8c35117fe527fba32ae80dc7c0014bf9f20`** (API 1.0.0, **246 operations on 179 paths**; the count is of the OpenAPI document,
 `internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 10). Before that both were at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
@@ -136,11 +136,9 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
    - **Outlook:** `accounts[].not_counted_reason` can be `disconnected` (go-ledger ADR-0112). The provider passes the value through and its description names it.
    - **Not exposed:** the payment match members `undo` and `undo_matches`. They depend on the calling person and serve the review actions.
 
-10. **The move to the Ledger release after 0.1.7** (go-ledger `e1ec529`, API 1.0.0), ADR-0022. 45 new operations: 13 are
-    covered (budgets, sorting rules, contracts) and 32 are exceptions, each with its reason in the index. The new
-    settings groups use the settings routes already listed. **Not in this commit, and so not in the index yet:** the
-    jobs, job-run and alert-kind operations of go-ledger's settings, jobs and alerts change. The jobs and alert-kind
-    settings are written through `/settings/{group}` and are covered; the rest is classified when the pin moves to it.
+10. **The move to the Ledger release after 0.1.7** (go-ledger `38eaf8c`, API 1.0.0), ADR-0022. 52 new operations: 13 are
+    covered (budgets, sorting rules, contracts) and 39 are exceptions, each with its reason in the index. The new
+    settings groups, the alert kinds among them, use the settings routes already listed.
 
 ## Follow-up work (one worker each)
 
@@ -162,7 +160,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `e1ec52940cb717b01a997886826a4d8fc83c372e`: **239 operations on 173 paths**. One row per
+Derived against go-ledger `work` at `38eaf8c35117fe527fba32ae80dc7c0014bf9f20`: **246 operations on 179 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -406,6 +404,13 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /commitment-proposals` | a review queue of commitments Ledger found in bank transactions (see Decision 7) | exception |
 | `POST /commitment-proposals/{id}/accept` | review workflow: accepting a proposal is the person's decision; declare the commitment with `ledger_commitment` instead | exception |
 | `POST /commitment-proposals/{id}/dismiss` | review workflow: a person's decision on a proposal | exception |
+| `GET /alert-kinds` | the kinds of alert with the sentence saying when each is raised, for the settings page; each kind's settings are `ledger_settings_alert_kind` (ADR-0022) | exception |
+| `GET /jobs` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /jobs/{job}` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /jobs/{job}/runs` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /job-runs/{id}` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `GET /job-runs/{id}/lines` | the background jobs, their runs and log lines: operational state, not configuration. How long runs are kept is `ledger_settings_jobs` (ADR-0022) | exception |
+| `POST /jobs/{job}/runs` | starting a job by hand is an action | exception |
 
 ## Consequences
 
