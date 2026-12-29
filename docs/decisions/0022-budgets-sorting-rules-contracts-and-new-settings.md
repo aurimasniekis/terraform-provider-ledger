@@ -4,7 +4,7 @@ Status: Accepted (2026-12-29)
 
 ## Context
 
-The Ledger release after 0.1.7 adds budgets, sorting rules, contracts, colours and icons, a merchant website, several
+Ledger 0.1.8, the release after 0.1.7, adds budgets, sorting rules, contracts, colours and icons, a merchant website, several
 settings groups and more kinds of alert. Existing configurations must plan nothing after the upgrade, the bank's text and
 amounts must not reach state unasked, and a Ledger 0.1.7 must keep working.
 

@@ -3,12 +3,12 @@
 page_title: "ledger_commitment_contract Data Source - ledger"
 subcategory: ""
 description: |-
-  Reads the contract of a commitment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state. Needs a Ledger newer than 0.1.7. Needs the commitments:read grant.
+  Reads the contract of a commitment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state. Needs Ledger 0.1.8 or newer. Needs the commitments:read grant.
 ---
 
 # ledger_commitment_contract (Data Source)
 
-Reads the contract of a commitment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state. Needs a Ledger newer than 0.1.7. Needs the `commitments:read` grant.
+Reads the contract of a commitment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state. Needs Ledger 0.1.8 or newer. Needs the `commitments:read` grant.
 
 ## Example Usage
 

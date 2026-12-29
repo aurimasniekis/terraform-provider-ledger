@@ -5,7 +5,7 @@ subcategory: ""
 description: |-
   A monthly budget in one currency for a category (its subcategories included) or a label. A budget is a limit, never money set aside or safe to spend. What has been used of it comes from bank transactions and is never read into Terraform state.
   A budget keeps a history: an amount applies from a month on until the next one, and there is no carry-over. Writing an amount applies it from from_month (the current month when unset), replacing every change from that month on and keeping the earlier months. Removing amount ends the budget from that month; destroying the resource removes the budget with its history.
-  There is one budget per category or label and currency. Needs a Ledger newer than 0.1.7. Needs the organisation:read and organisation:write grants.
+  There is one budget per category or label and currency. Needs Ledger 0.1.8 or newer. Needs the organisation:read and organisation:write grants.
   Import with the identifier: terraform import ledger_budget.example <id>.
 ---
 
@@ -15,7 +15,7 @@ A monthly budget in one currency for a category (its subcategories included) or 
 
 A budget keeps a history: an amount applies from a month on until the next one, and there is no carry-over. Writing an amount applies it from `from_month` (the current month when unset), **replacing every change from that month on** and keeping the earlier months. Removing `amount` ends the budget from that month; destroying the resource removes the budget with its history.
 
-There is one budget per category or label and currency. Needs a Ledger newer than 0.1.7. Needs the `organisation:read` and `organisation:write` grants.
+There is one budget per category or label and currency. Needs Ledger 0.1.8 or newer. Needs the `organisation:read` and `organisation:write` grants.
 
 Import with the identifier: `terraform import ledger_budget.example <id>`.
 
@@ -23,7 +23,7 @@ Import with the identifier: `terraform import ledger_budget.example <id>`.
 
 ```terraform
 # A monthly limit for a category, subcategories included. It is never money set aside or safe to spend.
-# Needs a Ledger newer than 0.1.7.
+# Needs Ledger 0.1.8 or newer.
 resource "ledger_category" "food" {
   name  = "Food"
   color = "green"

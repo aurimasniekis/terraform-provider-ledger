@@ -1,5 +1,5 @@
 # A monthly limit for a category, subcategories included. It is never money set aside or safe to spend.
-# Needs a Ledger newer than 0.1.7.
+# Needs Ledger 0.1.8 or newer.
 resource "ledger_category" "food" {
   name  = "Food"
   color = "green"

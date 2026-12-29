@@ -1,4 +1,4 @@
-# One resource per kind of alert. Needs a Ledger newer than 0.1.7.
+# One resource per kind of alert. Needs Ledger 0.1.8 or newer.
 resource "ledger_settings_alert_kind" "low_balance" {
   name     = "low_balance"
   enabled  = true

@@ -40,7 +40,7 @@ resource "ledger_merchant" "closed_shop" {
 ### Optional
 
 - `archived` (Boolean) Whether the merchant is archived. An archived merchant keeps its aliases and every assignment, and takes nothing new by identifier. Archive instead of destroying when anything refers to it. Labels removed from a merchant (including by destroying a `ledger_label_assignment`) do not block destroying it (Ledger v0.1.0 and later; earlier development builds refuse with `merchant_in_use` until the label is deleted); active label or category assignments, an explicit no-category choice (destroy `ledger_category_assignment` to clear it), decisions and merged merchants still do. Defaults to `false`.
-- `domain` (String) The merchant's website as a bare host name, such as `example.com`; a logo is looked up for it while logos are on. `""` takes it away. Leave it out to keep whatever it has: a website set in Ledger is then not a difference. Needs a Ledger newer than 0.1.7.
+- `domain` (String) The merchant's website as a bare host name, such as `example.com`; a logo is looked up for it while logos are on. `""` takes it away. Leave it out to keep whatever it has: a website set in Ledger is then not a difference. Needs Ledger 0.1.8 or newer.
 
 ### Read-Only
 

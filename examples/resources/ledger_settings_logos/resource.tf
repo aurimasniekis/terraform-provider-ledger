@@ -1,4 +1,4 @@
-# Needs a Ledger newer than 0.1.7; every write needs the root token.
+# Needs Ledger 0.1.8 or newer; every write needs the root token.
 variable "logo_dev_secret_key" {
   type      = string
   sensitive = true

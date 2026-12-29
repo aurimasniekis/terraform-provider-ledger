@@ -1,5 +1,5 @@
 # The contract behind a commitment with an end date. Every amount is in the commitment's currency.
-# Needs a Ledger newer than 0.1.7.
+# Needs Ledger 0.1.8 or newer.
 resource "ledger_commitment" "car" {
   name       = "Car lease"
   kind       = "service"

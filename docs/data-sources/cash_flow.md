@@ -60,8 +60,8 @@ Read-Only:
 - `excluded` (Attributes) Transactions of the period that do not count, by reason. (see [below for nested schema](#nestedatt--currencies--excluded))
 - `money_in` (Attributes) Money in. (see [below for nested schema](#nestedatt--currencies--money_in))
 - `money_out` (Attributes) Money out, as a positive amount. (see [below for nested schema](#nestedatt--currencies--money_out))
-- `own_transfers_excluded` (Attributes) Transactions you marked as own transfers, left out of the figures. (see [below for nested schema](#nestedatt--currencies--own_transfers_excluded))
-- `possible_own_transfers` (Attributes) Pairs that look like own transfers; they still count. (see [below for nested schema](#nestedatt--currencies--possible_own_transfers))
+- `own_transfers_excluded` (Attributes) Transactions left out of the figures as own transfers: marked by you, or, from Ledger 0.1.8, both sides of a pair the kind and the pairing show. (see [below for nested schema](#nestedatt--currencies--own_transfers_excluded))
+- `possible_own_transfers` (Attributes) Transactions that may be own transfers; they still count. From Ledger 0.1.8 they have only one of the two proofs, or a pair found by the pairing alone. (see [below for nested schema](#nestedatt--currencies--possible_own_transfers))
 - `previous_money_in` (Attributes) Money in of the compared span. (see [below for nested schema](#nestedatt--currencies--previous_money_in))
 - `previous_money_out` (Attributes) Money out of the compared span. (see [below for nested schema](#nestedatt--currencies--previous_money_out))
 - `previous_transaction_count` (Number) Transactions of the compared span.
@@ -300,5 +300,5 @@ Read-Only:
 
 Read-Only:
 
-- `automatic` (Boolean) Always false today.
+- `automatic` (Boolean) Whether own transfers are left out without a mark: true from Ledger 0.1.8, which leaves out both sides of a pair whose kind is own_transfer and whose other side is found in another account; false with Ledger 0.1.7 or older.
 - `note` (String) What that means.

@@ -18,7 +18,7 @@ import (
 var paletteColors = []string{"slate", "red", "orange", "amber", "lime", "green", "teal", "cyan", "blue", "indigo", "violet", "pink"}
 
 // newerLedgerNote marks what a Ledger up to 0.1.7 does not have.
-const newerLedgerNote = "Needs a Ledger newer than 0.1.7."
+const newerLedgerNote = "Needs Ledger 0.1.8 or newer."
 
 var iconRegexp = regexp.MustCompile(`^([a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*)?$`)
 

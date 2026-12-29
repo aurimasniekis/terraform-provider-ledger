@@ -7,7 +7,7 @@ description: |-
   One resource per group, one per Ledger. Ledger's settings groups always exist, so creating this resource adopts the group: it reads it and writes only the members written here. A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. Destroying the resource resets the whole group (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.
   A member that Ledger's configuration (flags, environment, .env or YAML) sets is pinned: it takes precedence over the API, Ledger refuses to write it (setting_pinned), and the plan shows the difference until the member is removed here or from the configuration. See sources and pinned.
   Needs an API token with the integrations:read and integrations:write (administrator-only) grants. Members marked sensitive (those that send data out, change sign-in or are secrets) need the root token of the root account; any other token is refused with root_token_required.
-  Needs a Ledger newer than 0.1.7.
+  Needs Ledger 0.1.8 or newer.
   Import with the group name: terraform import ledger_settings_assistant.example assistant. Import adopts every member stored through the API (source api).
 ---
 
@@ -21,7 +21,7 @@ A member that Ledger's configuration (flags, environment, `.env` or YAML) sets i
 
 Needs an API token with the `integrations:read` and `integrations:write` (administrator-only) grants. Members marked *sensitive* (those that send data out, change sign-in or are secrets) need **the root token of the root account**; any other token is refused with `root_token_required`.
 
-Needs a Ledger newer than 0.1.7.
+Needs Ledger 0.1.8 or newer.
 
 Import with the group name: `terraform import ledger_settings_assistant.example assistant`. Import adopts every member stored through the API (source `api`).
 
@@ -29,7 +29,7 @@ Import with the group name: `terraform import ledger_settings_assistant.example 
 
 ```terraform
 # The assistant sends data out and costs money. Switching it on here sends nothing until consent is recorded in Ledger.
-# Needs a Ledger newer than 0.1.7; every write needs the root token.
+# Needs Ledger 0.1.8 or newer; every write needs the root token.
 variable "assistant_api_key" {
   type      = string
   sensitive = true
