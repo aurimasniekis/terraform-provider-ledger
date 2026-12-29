@@ -3,12 +3,12 @@
 page_title: "ledger_budget Data Source - ledger"
 subcategory: ""
 description: |-
-  Reads one budget. A budget is a limit, never money set aside or safe to spend. What has been used of it comes from bank transactions and is never read into Terraform state. Needs a Ledger newer than 0.1.7. Needs the organisation:read grant.
+  Reads one budget. A budget is a limit, never money set aside or safe to spend. What has been used of it comes from bank transactions and is never read into Terraform state. Needs Ledger 0.1.8 or newer. Needs the organisation:read grant.
 ---
 
 # ledger_budget (Data Source)
 
-Reads one budget. A budget is a limit, never money set aside or safe to spend. What has been used of it comes from bank transactions and is never read into Terraform state. Needs a Ledger newer than 0.1.7. Needs the `organisation:read` grant.
+Reads one budget. A budget is a limit, never money set aside or safe to spend. What has been used of it comes from bank transactions and is never read into Terraform state. Needs Ledger 0.1.8 or newer. Needs the `organisation:read` grant.
 
 ## Example Usage
 

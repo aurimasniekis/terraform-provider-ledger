@@ -1,5 +1,5 @@
 # The assistant sends data out and costs money. Switching it on here sends nothing until consent is recorded in Ledger.
-# Needs a Ledger newer than 0.1.7; every write needs the root token.
+# Needs Ledger 0.1.8 or newer; every write needs the root token.
 variable "assistant_api_key" {
   type      = string
   sensitive = true

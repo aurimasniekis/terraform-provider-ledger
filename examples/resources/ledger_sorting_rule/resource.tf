@@ -1,5 +1,5 @@
 # When a payment matches, give it a category, labels, a title or a merchant. A rule applies to payments that come later.
-# Needs a Ledger newer than 0.1.7 and an API token with the administrator-only sorting:read and sorting:write grants.
+# Needs Ledger 0.1.8 or newer and an API token with the administrator-only sorting:read and sorting:write grants.
 resource "ledger_category" "transport" {
   name = "Transport"
 }

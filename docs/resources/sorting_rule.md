@@ -4,7 +4,7 @@ page_title: "ledger_sorting_rule Resource - ledger"
 subcategory: ""
 description: |-
   A sorting rule: when a payment matches, give it a category, labels, a title or a merchant (go-ledger ADR-0123). It matches a merchant or words of the bank's text, with an optional direction and amount range. A rule never changes a bank fact, never replaces what a person set and changes nothing by itself: it applies to payments that come later, and to stored ones only in a run started in Ledger. A rule that is as specific as another, can match the same payment and sets something else is refused (sorting_rule_conflict).
-  Ledger also makes rules itself from a person's choices; one imported and changed here becomes a person's rule. Destroying the resource deletes the rule; the values it gave stay. Needs a Ledger newer than 0.1.7. Sorting rule routes need an API token with the administrator-only sorting:read and sorting:write grants (the words of a rule are parts of bank text).
+  Ledger also makes rules itself from a person's choices; one imported and changed here becomes a person's rule. Destroying the resource deletes the rule; the values it gave stay. Needs Ledger 0.1.8 or newer. Sorting rule routes need an API token with the administrator-only sorting:read and sorting:write grants (the words of a rule are parts of bank text).
   Import with the identifier: terraform import ledger_sorting_rule.example <id>.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 A sorting rule: when a payment matches, give it a category, labels, a title or a merchant (go-ledger ADR-0123). It matches a merchant **or** words of the bank's text, with an optional direction and amount range. A rule never changes a bank fact, never replaces what a person set and changes nothing by itself: it applies to payments that come later, and to stored ones only in a run started in Ledger. A rule that is as specific as another, can match the same payment and sets something else is refused (`sorting_rule_conflict`).
 
-Ledger also makes rules itself from a person's choices; one imported and changed here becomes a person's rule. Destroying the resource deletes the rule; the values it gave stay. Needs a Ledger newer than 0.1.7. Sorting rule routes need an API token with the administrator-only `sorting:read` and `sorting:write` grants (the words of a rule are parts of bank text).
+Ledger also makes rules itself from a person's choices; one imported and changed here becomes a person's rule. Destroying the resource deletes the rule; the values it gave stay. Needs Ledger 0.1.8 or newer. Sorting rule routes need an API token with the administrator-only `sorting:read` and `sorting:write` grants (the words of a rule are parts of bank text).
 
 Import with the identifier: `terraform import ledger_sorting_rule.example <id>`.
 
@@ -20,7 +20,7 @@ Import with the identifier: `terraform import ledger_sorting_rule.example <id>`.
 
 ```terraform
 # When a payment matches, give it a category, labels, a title or a merchant. A rule applies to payments that come later.
-# Needs a Ledger newer than 0.1.7 and an API token with the administrator-only sorting:read and sorting:write grants.
+# Needs Ledger 0.1.8 or newer and an API token with the administrator-only sorting:read and sorting:write grants.
 resource "ledger_category" "transport" {
   name = "Transport"
 }

@@ -3,12 +3,12 @@
 page_title: "ledger_sorting_rule Data Source - ledger"
 subcategory: ""
 description: |-
-  Reads one sorting rule. Its words and title, which may be parts of bank text, are copied into the Terraform state. Needs a Ledger newer than 0.1.7. Sorting rule routes need an API token with the administrator-only sorting:read and sorting:write grants (the words of a rule are parts of bank text).
+  Reads one sorting rule. Its words and title, which may be parts of bank text, are copied into the Terraform state. Needs Ledger 0.1.8 or newer. Sorting rule routes need an API token with the administrator-only sorting:read and sorting:write grants (the words of a rule are parts of bank text).
 ---
 
 # ledger_sorting_rule (Data Source)
 
-Reads one sorting rule. Its words and title, which may be parts of bank text, are copied into the Terraform state. Needs a Ledger newer than 0.1.7. Sorting rule routes need an API token with the administrator-only `sorting:read` and `sorting:write` grants (the words of a rule are parts of bank text).
+Reads one sorting rule. Its words and title, which may be parts of bank text, are copied into the Terraform state. Needs Ledger 0.1.8 or newer. Sorting rule routes need an API token with the administrator-only `sorting:read` and `sorting:write` grants (the words of a rule are parts of bank text).
 
 ## Example Usage
 

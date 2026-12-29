@@ -18,7 +18,7 @@ const alertStateNote = " A `commitment_amount_changed` alert carries the amount 
 	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts " +
 	"leave `facts`, `message` and `model_text` null unless `include_bank_amounts` is true."
 
-// bankAmountKinds are the alert kinds added after 0.1.7 whose facts and wording quote bank amounts: a balance, a payment
+// bankAmountKinds are the alert kinds added in Ledger 0.1.8 whose facts and wording quote bank amounts: a balance, a payment
 // or what was spent. commitment_amount_changed is older and stays as it was, so that an existing state does not change.
 var bankAmountKinds = []string{"low_balance", "unusual_payment", "charged_twice", "budget_near", "budget_over", "recurring_found"}
 
@@ -105,7 +105,7 @@ var reviewReports = []report{
 		out: []field{
 			f("as_of", rstr("The date it was computed for.")), f("partial_month", rbool("True for the current month, counted through as_of.")),
 			f("period", spanNode("The days counted.")), f("compare_to", spanNode("The days of the previous month compared with.")),
-			f("transfer_detection", obj("Whether own transfers are recognised.", f("automatic", rbool("Always false today.")), f("note", rstr("What that means.")))),
+			f("transfer_detection", obj("Whether own transfers are recognised.", f("automatic", rbool("Whether own transfers are left out without a mark: true from Ledger 0.1.8, which leaves out both sides of a pair whose kind is own_transfer and whose other side is found in another account; false with Ledger 0.1.7 or older.")), f("note", rstr("What that means.")))),
 			f("notice", rstr("The server's own caution.")),
 			f("currencies", list("One entry per currency.", obj("",
 				f("currency", rstr("The currency of every amount in this entry.")), f("money_in", money("Money in.")), f("money_out", money("Money out, as a positive amount.")),
@@ -113,8 +113,8 @@ var reviewReports = []report{
 				f("previous_money_in", money("Money in of the compared span.")), f("previous_money_out", money("Money out of the compared span.")),
 				f("previous_transaction_count", integer("Transactions of the compared span.")),
 				f("weekly", list("The period by week.", weekNode())), f("previous_weekly", list("The compared span by week.", weekNode())),
-				f("own_transfers_excluded", flowNode("Transactions you marked as own transfers, left out of the figures.")),
-				f("possible_own_transfers", flowNode("Pairs that look like own transfers; they still count.",
+				f("own_transfers_excluded", flowNode("Transactions left out of the figures as own transfers: marked by you, or, from Ledger 0.1.8, both sides of a pair the kind and the pairing show.")),
+				f("possible_own_transfers", flowNode("Transactions that may be own transfers; they still count. From Ledger 0.1.8 they have only one of the two proofs, or a pair found by the pairing alone.",
 					f("pairs", list("The pairs.", obj("", f("amount", money("The amount.")), f("out", pairSide("The outgoing side.")), f("in", pairSide("The incoming side."))))))),
 				f("excluded", obj("Transactions of the period that do not count, by reason.", f("pending", integer("Pending.")), f("cancelled", integer("Cancelled.")),
 					f("other", integer("Other status.")), f("superseded", integer("Superseded.")), f("no_longer_reported", integer("No longer reported.")))),

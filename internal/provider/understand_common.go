@@ -9,7 +9,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-ledger/internal/client"
 )
 
-// What budgets, sorting rules and contracts share: they came together in the Ledger release after 0.1.7.
+// What budgets, sorting rules and contracts share: they came together in Ledger 0.1.8.
 
 // lacksFeature reports whether err is the 404 of a Ledger that has no such route at all, as against a missing object,
 // and then says so in diags. Ledger 0.1.7 and older have none of budgets, sorting rules and contracts; all three came
@@ -23,7 +23,7 @@ func lacksFeature(ctx context.Context, c *client.Client, err error, collection, 
 	case perr != nil:
 		diags.AddError("Cannot tell whether this Ledger has "+what, perr.Error()+" Nothing was changed.")
 	case lacks:
-		diags.AddError("This Ledger has no "+what, "It needs a Ledger newer than 0.1.7. Nothing was changed: upgrade Ledger, or remove this from the configuration "+
+		diags.AddError("This Ledger has no "+what, "It needs Ledger 0.1.8 or newer. Nothing was changed: upgrade Ledger, or remove this from the configuration "+
 			"(terraform state rm for something already in state).")
 	default:
 		return false

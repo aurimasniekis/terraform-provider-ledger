@@ -13,7 +13,7 @@ resource and/or data source, except the documented [exceptions](#exceptions) bel
 operation to a resource, a data source or an exception is [ADR-0005](docs/decisions/0005-coverage-inventory.md).
 
 - **Organisation:** categories, labels, buckets, bucket members, category and label assignments, merchants and merchant aliases.
-- **Budgets, sorting rules and contracts** (need a Ledger newer than 0.1.7), and colours, icons and merchant websites.
+- **Budgets, sorting rules and contracts** (need Ledger 0.1.8 or newer), and colours, icons and merchant websites.
 - **Commitments:** recurring commitments, deferral plans and their adjustments, manual payments and manual status overrides.
 - **Matching rules** and the optional decision providers, tasks and consents.
 - **Settings:** one resource per settings group (reporting, banking, rates, merchant enrichment, authentication, OIDC, Pulse, MCP, logging, alerts, jobs, assistant, learning, appearance, logos) and one per kind of alert.

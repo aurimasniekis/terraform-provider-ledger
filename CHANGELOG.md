@@ -4,7 +4,9 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
-For the Ledger release after 0.1.7. Existing configurations and state keep working: nothing new is managed unless it is written.
+## [0.1.3] - 2026-12-29
+
+Follows Ledger 0.1.8: budgets, sorting rules, contracts, colours and icons, a merchant website, the new settings groups and alert kinds, and own transfers that Ledger leaves out when both sides show it. Existing configurations and state keep working: nothing new is managed unless it is written.
 
 ### Added
 
@@ -18,10 +20,13 @@ For the Ledger release after 0.1.7. Existing configurations and state keep worki
 ### Changed
 
 - `ledger_alerts` and `ledger_alert` leave `facts`, `message` and `model_text` null for the new alert kinds that quote bank amounts, unless `include_bank_amounts` is true.
+- The cash flow's `transfer_detection.automatic` is true with Ledger v0.1.8, which also leaves out both sides of a pair whose kind is own transfer and whose other side is found in another account. The figures of `ledger_cash_flow` can therefore differ from an older Ledger's for the same bank data; the descriptions of `own_transfers_excluded` and `possible_own_transfers` follow it.
+- The acceptance suite runs against Ledger v0.1.8 (go-ledger `ae372cd`, API 1.0.0).
 
 ### Known limitations
 
-- Everything new needs a Ledger newer than 0.1.7; with 0.1.7 the provider says so and changes nothing, except that a merchant written with a `domain` is created or renamed before its website is refused.
+- Everything new needs Ledger 0.1.8 or newer; with 0.1.7 or older the provider says so and changes nothing, except that a merchant written with a `domain` is created or renamed before its website is refused.
+- The other limitations of 0.1.0 still apply, except that the tested Ledger commit is the one above and that signed GitHub releases exist since v0.1.0. The provider is not listed on the Terraform Registry yet.
 
 ## [0.1.2] - 2026-12-26
 
@@ -85,7 +90,8 @@ First release: the initial build of the provider for [Ledger](https://github.com
 - **No live Ledger deployment, Terraform Registry listing or signed release has been exercised.** The first signed release and Registry publication are operator steps ([RELEASING.md](RELEASING.md)).
 - No SBOM is published with the release archives yet ([ADR-0003](docs/decisions/0003-release-workflow.md)).
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aurimasniekis/terraform-provider-ledger/releases/tag/v0.1.0
