@@ -359,7 +359,7 @@ resource "ledger_commitment_contract" "car" {
 			)},
 			{Config: contractConfig(""), Check: func(*terraform.State) error {
 				if _, err := c.GetContract(context.Background(), commitment); !client.IsNotFound(err) {
-					return fmt.Errorf("the contract should be gone: %v", err)
+					return fmt.Errorf("the contract should be gone, got error %w", err)
 				}
 				return nil
 			}},
