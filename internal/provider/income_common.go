@@ -50,11 +50,8 @@ func failIncome(ctx context.Context, c *client.Client, summary string, err error
 		return
 	}
 	detail := err.Error()
-	switch {
-	case client.IsVersionConflict(err):
+	if client.IsVersionConflict(err) {
 		detail = versionConflictDetail(err)
-	case client.IsForbidden(err):
-		detail += " The token needs the income:read and income:write grants."
 	}
 	diags.AddError(summary, detail)
 }

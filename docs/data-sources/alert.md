@@ -42,7 +42,7 @@ data "ledger_alert" "one" {
 - `message` (String) Ledger's wording of the facts.
 - `model_text` (Attributes) Wording a model wrote, or null. (see [below for nested schema](#nestedatt--model_text))
 - `object_id` (String) The object it is about.
-- `object_type` (String) bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.
+- `object_type` (String) bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction, expected_income or job.
 - `state` (String) open, dismissed or resolved.
 - `version` (Number) The version.
 

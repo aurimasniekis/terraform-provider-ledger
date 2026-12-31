@@ -33,7 +33,7 @@ func redactAlert(a map[string]any) {
 func alertNode() node {
 	return obj("An alert Ledger raised itself. message is Ledger's own wording; model_text is optional wording a model wrote, never a replacement.",
 		f("id", rstr("The alert identifier.")), f("kind", rstr(codeList(client.AlertKindNames)+" (a Ledger up to 0.1.7 has only the first three, and income_late and income_different need 0.1.9).")),
-		f("object_type", rstr("bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.")), f("object_id", rstr("The object it is about.")),
+		f("object_type", rstr("bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction, expected_income or job.")), f("object_id", rstr("The object it is about.")),
 		f("facts", rawJSON("The exact values behind the alert, as text with their currencies, as the API's JSON object.")),
 		f("message", rstr("Ledger's wording of the facts.")),
 		f("model_text", obj("Wording a model wrote, or null.", f("text", rstr("The wording.")), f("provider", rstr("The model provider.")), f("model", rstr("The model.")),

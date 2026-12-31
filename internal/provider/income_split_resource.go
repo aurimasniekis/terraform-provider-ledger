@@ -170,7 +170,7 @@ func (r *incomeSplitResource) Schema(_ context.Context, _ resource.SchemaRequest
 		}}}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A salary paid in 2 to 4 parts of a month (go-ledger ADR-0126), changed and deleted as one. " + incomeDaysNote + "\n\n" +
-			"A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. " +
+			"A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. When a part's day changes, an open day of today or up to 3 days back moves too. " +
 			"A part taken out of `parts` ends and keeps its past.\n\n" +
 			"**Destroy** deletes all parts with their days, links and the \"paid from\" choices that name them, and nothing of the bank's. To keep the past, set `end_date` instead.\n\n" +
 			incomeNote + " " + incomeGrantNote + "\n\nImport with the identifier of the salary (not of a part): `terraform import ledger_expected_income_split.example <id>`.",

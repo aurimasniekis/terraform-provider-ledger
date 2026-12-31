@@ -34,7 +34,7 @@ func paidFromAttribute() schema.SingleNestedAttribute {
 		Optional: true,
 		MarkdownDescription: "The expected income this commitment is paid from **every time**. It only groups the commitment in the stretches of the estimate: " +
 			"it changes no due date, status or day, and it is no payment. A choice made in Ledger for one occurrence only wins over it and is not managed. " +
-			"Omit it to leave Ledger's choice alone; removing a block that was managed clears the choice. " + incomeNote + " Needs the `income:read` grant as well.",
+			"Omit it to leave Ledger's choice alone; removing a block that was managed clears the choice. An import takes over the choice Ledger has: write the block in the configuration, or the next apply clears it, and the plan shows that. If Ledger refuses the choice while the commitment is created, Terraform marks the commitment as tainted; `terraform untaint` keeps it. " + incomeNote + " Needs the `income:read` grant as well.",
 		Attributes: map[string]schema.Attribute{
 			"income_id": schema.StringAttribute{Required: true, Validators: []validator.String{idValidator()},
 				MarkdownDescription: "The income, in the commitment's currency: the `id` of a `ledger_expected_income`, or the `income_id` of a part of a `ledger_expected_income_split`."},

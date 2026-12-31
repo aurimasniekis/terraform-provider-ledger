@@ -4,7 +4,7 @@ page_title: "ledger_expected_income_split Resource - ledger"
 subcategory: ""
 description: |-
   A salary paid in 2 to 4 parts of a month (go-ledger ADR-0126), changed and deleted as one. What the single days hold (arrivals, "that is all of it", skipped days, links) is your daily use of Ledger, not configuration: the provider neither reads nor changes it.
-  A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. A part taken out of parts ends and keeps its past.
+  A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. When a part's day changes, an open day of today or up to 3 days back moves too. A part taken out of parts ends and keeps its past.
   Destroy deletes all parts with their days, links and the "paid from" choices that name them, and nothing of the bank's. To keep the past, set end_date instead.
   Needs Ledger 0.1.9 or newer. Needs the income:read and income:write grants (administrator-only). Without banking:read Ledger hides the payer.
   Import with the identifier of the salary (not of a part): terraform import ledger_expected_income_split.example <id>.
@@ -14,7 +14,7 @@ description: |-
 
 A salary paid in 2 to 4 parts of a month (go-ledger ADR-0126), changed and deleted as one. What the single days hold (arrivals, "that is all of it", skipped days, links) is your daily use of Ledger, not configuration: the provider neither reads nor changes it.
 
-A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. A part taken out of `parts` ends and keeps its past.
+A change reaches days after today that have no arrival and no answer; money a day already stands for is not expected again. When a part's day changes, an open day of today or up to 3 days back moves too. A part taken out of `parts` ends and keeps its past.
 
 **Destroy** deletes all parts with their days, links and the "paid from" choices that name them, and nothing of the bank's. To keep the past, set `end_date` instead.
 

@@ -17,7 +17,7 @@ Follows Ledger 0.1.9: expected income, salaries paid in parts, "paid from" and c
 
 - `ledger_commitment_contract` works on a commitment without an `end_date` (Ledger 0.1.9; not for `fixed_term`).
 - `ledger_alerts` and `ledger_alert` leave `facts`, `message` and `model_text` null for `income_late` and `income_different` unless `include_bank_amounts` is true.
-- An import of `ledger_commitment` also fills `paid_from` when a salary is chosen in Ledger.
+- An import of `ledger_commitment` also fills `paid_from` when a salary is chosen in Ledger. After an import, a configuration without the `paid_from` block clears that choice at the next apply, and the plan shows it; write the block to keep it.
 - The acceptance suite runs against go-ledger `eee1a716` (what will be Ledger 0.1.9, API 1.0.0).
 
 ### Known limitations
