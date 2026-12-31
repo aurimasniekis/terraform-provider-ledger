@@ -4,6 +4,27 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+Follows Ledger 0.1.9: expected income, salaries paid in parts, "paid from" and contracts without an end. Existing configurations and state keep working: nothing new is managed unless it is written.
+
+### Added
+
+- **Expected income:** the resource `ledger_expected_income` and the data sources `ledger_expected_income` and `ledger_expected_incomes`.
+- **Salaries paid in parts:** the resource `ledger_expected_income_split` and the data sources `ledger_expected_income_split` and `ledger_expected_income_splits`.
+- **Paid from:** the optional `paid_from` block of `ledger_commitment` (the choice for every time).
+- **Alert kinds** `income_late` (`days`) and `income_different` (`percent`) in `ledger_settings_alert_kind`.
+
+### Changed
+
+- `ledger_commitment_contract` works on a commitment without an `end_date` (Ledger 0.1.9; not for `fixed_term`).
+- `ledger_alerts` and `ledger_alert` leave `facts`, `message` and `model_text` null for `income_late` and `income_different` unless `include_bank_amounts` is true.
+- An import of `ledger_commitment` also fills `paid_from` when a salary is chosen in Ledger.
+- The acceptance suite runs against go-ledger `eee1a716` (what will be Ledger 0.1.9, API 1.0.0).
+
+### Known limitations
+
+- Everything new needs Ledger 0.1.9 or newer; with an older Ledger the provider says so and changes nothing.
+- The single days of a salary, the offers, the estimate and the choice for one occurrence are not managed or read.
+
 ## [0.1.3] - 2026-12-29
 
 Follows Ledger 0.1.8: budgets, sorting rules, contracts, colours and icons, a merchant website, the new settings groups and alert kinds, and own transfers that Ledger leaves out when both sides show it. Existing configurations and state keep working: nothing new is managed unless it is written.

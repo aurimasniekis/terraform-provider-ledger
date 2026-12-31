@@ -18,9 +18,9 @@ const alertStateNote = " A `commitment_amount_changed` alert carries the amount 
 	"That is a bank-sourced fact, copied into the Terraform state, so protect the state accordingly. The newer kinds that quote a balance or bank amounts " +
 	"leave `facts`, `message` and `model_text` null unless `include_bank_amounts` is true."
 
-// bankAmountKinds are the alert kinds added in Ledger 0.1.8 whose facts and wording quote bank amounts: a balance, a payment
-// or what was spent. commitment_amount_changed is older and stays as it was, so that an existing state does not change.
-var bankAmountKinds = []string{"low_balance", "unusual_payment", "charged_twice", "budget_near", "budget_over", "recurring_found"}
+// bankAmountKinds are the alert kinds added since Ledger 0.1.8 whose facts and wording quote bank amounts: a balance, a
+// payment, what was spent, or (0.1.9) what of a salary came in. commitment_amount_changed is older and stays as it was, so that an existing state does not change.
+var bankAmountKinds = []string{"low_balance", "unusual_payment", "charged_twice", "budget_near", "budget_over", "recurring_found", "income_late", "income_different"}
 
 func redactAlert(a map[string]any) {
 	if kind, _ := a["kind"].(string); slices.Contains(bankAmountKinds, kind) {
@@ -32,7 +32,7 @@ func redactAlert(a map[string]any) {
 
 func alertNode() node {
 	return obj("An alert Ledger raised itself. message is Ledger's own wording; model_text is optional wording a model wrote, never a replacement.",
-		f("id", rstr("The alert identifier.")), f("kind", rstr(codeList(client.AlertKindNames)+" (a Ledger up to 0.1.7 has only the first three).")),
+		f("id", rstr("The alert identifier.")), f("kind", rstr(codeList(client.AlertKindNames)+" (a Ledger up to 0.1.7 has only the first three, and income_late and income_different need 0.1.9).")),
 		f("object_type", rstr("bank_connection, bank_account, commitment, occurrence, commitment_proposal, budget, merchant, transaction or job.")), f("object_id", rstr("The object it is about.")),
 		f("facts", rawJSON("The exact values behind the alert, as text with their currencies, as the API's JSON object.")),
 		f("message", rstr("Ledger's wording of the facts.")),

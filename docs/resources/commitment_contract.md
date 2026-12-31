@@ -3,14 +3,14 @@
 page_title: "ledger_commitment_contract Resource - ledger"
 subcategory: ""
 description: |-
-  The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment, which needs an end_date; every amount is in the commitment's currency. A contract never changes an occurrence or a payment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state.
+  The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment; every amount is in the commitment's currency. A contract never changes an occurrence or a payment. A commitment without an end_date can have a contract from Ledger 0.1.9 on, except of kind fixed_term, which always needs one; Ledger 0.1.8 needs an end_date for every contract. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state.
   The resource holds the whole contract: what is not written is unknown in Ledger too. Destroying it removes the contract and keeps the commitment and its payments. Needs Ledger 0.1.8 or newer. Needs the commitments:read and commitments:write grants.
   Import with the commitment's identifier: terraform import ledger_commitment_contract.example <commitment_id>.
 ---
 
 # ledger_commitment_contract (Resource)
 
-The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment, which needs an `end_date`; every amount is in the commitment's currency. A contract never changes an occurrence or a payment. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state.
+The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment; every amount is in the commitment's currency. A contract never changes an occurrence or a payment. A commitment without an `end_date` can have a contract from Ledger 0.1.9 on, except of kind `fixed_term`, which always needs one; Ledger 0.1.8 needs an `end_date` for every contract. What has been paid and what is left come from payments; Ledger shows them, and this provider never reads them into Terraform state.
 
 The resource holds the whole contract: what is not written is unknown in Ledger too. Destroying it removes the contract and keeps the commitment and its payments. Needs Ledger 0.1.8 or newer. Needs the `commitments:read` and `commitments:write` grants.
 
@@ -19,8 +19,8 @@ Import with the commitment's identifier: `terraform import ledger_commitment_con
 ## Example Usage
 
 ```terraform
-# The contract behind a commitment with an end date. Every amount is in the commitment's currency.
-# Needs Ledger 0.1.8 or newer.
+# The contract behind a commitment. Every amount is in the commitment's currency.
+# Needs Ledger 0.1.8 or newer. Without an end_date on the commitment it needs 0.1.9, and no fixed_term.
 resource "ledger_commitment" "car" {
   name       = "Car lease"
   kind       = "service"

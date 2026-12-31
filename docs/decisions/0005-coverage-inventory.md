@@ -10,8 +10,8 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`ae372cd6b8e55bdc01b788bb5dee319ef14571f2`** (Ledger 0.1.8, API 1.0.0, **246 operations on 179 paths**; the count is of the OpenAPI document,
-`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 11). Before that both were at `38eaf8c` (Decision 10), and before that at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
+`eee1a716f08073f3f00137ca12ee150040f7f3ff`** (the build of Ledger 0.1.9 before its release, API 1.0.0, **272 operations on 193 paths**; the count is of the OpenAPI document,
+`internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 12). Before that both were at `ae372cd` (Ledger 0.1.8, 246 operations, Decision 11), before that at `38eaf8c` (Decision 10), and before that at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
 reason. Status values: **done** (in this repository), **follow-up** (a resource or data source still to build, sized for one
@@ -40,6 +40,7 @@ OpenAPI document of a go-ledger checkout at the commit named above (see Decision
 | Manual status override (`PUT/DELETE /occurrences/{id}/status-override`) | `ledger_occurrence_status_override`, and a data source of the same name (ADR-0011) | done (F4) |
 | Merchant review decisions (`PUT /transactions/{id}/merchant/review`, `DELETE /transactions/{id}/merchant/review`) | **Exception.** A user correction over a bank fact. **go-ledger lists bank transactions with `GET /transactions` since 92a9c06**, but these operations are a person's decisions in a review queue, not configuration to converge (see Decision 7). Revisit only if the operator decides otherwise. | exception |
 | Rules (expr-lang matching rules, `/rules`, archive and unarchive) | `ledger_rule` (`archived`, `enabled` and `confirming` attributes; destroy deletes; compile errors with line and column at plan or apply; a confirming rule is a sensitive write that needs the root token) and the data sources `ledger_rule` and `ledger_rules` (ADR-0019). Only the `matching` purpose exists in the API: categorisation rules are not served. `POST /rules/evaluate` is a dry run used for plan-time checks, not a resource. | done (TS4, ADR-0019) |
+| Expected income (`/expected-incomes`, `/expected-income-splits`) and the income a commitment is paid from (`/commitments/{id}/paid-from`) | `ledger_expected_income`, `ledger_expected_income_split`, their data sources, and `paid_from` of `ledger_commitment` (ADR-0023) | done (ADR-0023) |
 | Budgets (`/budgets`), sorting rules (`/sorting-rules`), contracts (`/commitments/{id}/contract`) | `ledger_budget`, `ledger_sorting_rule`, `ledger_commitment_contract` and their data sources (ADR-0022) | done (ADR-0022) |
 | Account purposes (`/bank-account-purposes`, `/bank-accounts/{id}/purpose`): which purposes count toward the outlook balance, and the person's choice of what a bank account is for | `ledger_bank_account_purpose_counting`, `ledger_bank_account_purpose` and the data source `ledger_bank_account_purposes` (ADR-0020). The account itself stays a bank fact and is never declared. | done (ADR-0020) |
 
@@ -141,6 +142,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
     settings groups, the alert kinds among them, use the settings routes already listed.
 
 11. **The move to Ledger 0.1.8** (go-ledger `ae372cd`, API 1.0.0), ADR-0022. The operation set is the same 246 as at `38eaf8c` (compared by method and path), so no row changes its mapping. The responses and filters that changed are read-only, and the provider's schemas do not change: `GET /transactions` takes `transfer=left_out` and its counts carry `own_transfer_left_out`; the cash flow's `transfer_detection.automatic` is true and `own_transfers_excluded` gains `by_assistant`, with both sides of an own-transfer pair the pairing finds left out; alerts carry `subject`, a name for a person to read, which the provider does not decode, so it stays out of state (ADR-0022 Decision 7). The descriptions of the cash flow follow Ledger 0.1.8.
+12. **The move to Ledger 0.1.9** (go-ledger `eee1a716`, API 1.0.0), ADR-0023. 26 operations are new: expected income, salaries paid in parts and "paid from" are managed; the single days, the offers, the calculation for a form, the estimate, the outlook's items and the choice for one occurrence are exceptions.
 
 ## Follow-up work (one worker each)
 
@@ -162,7 +164,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `ae372cd6b8e55bdc01b788bb5dee319ef14571f2`: **246 operations on 179 paths**. One row per
+Derived against go-ledger `work` at `eee1a716f08073f3f00137ca12ee150040f7f3ff`: **272 operations on 193 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
@@ -374,6 +376,32 @@ operation; the status is the first word (`done`, `follow-up` or `exception`).
 | `GET /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
 | `PUT /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
 | `DELETE /commitments/{id}/contract` | `ledger_commitment_contract` (ADR-0022) | done (ADR-0022) |
+| `GET /expected-incomes` | data source `ledger_expected_incomes` | done (ADR-0023) |
+| `POST /expected-incomes` | `ledger_expected_income` | done (ADR-0023) |
+| `GET /expected-incomes/{id}` | `ledger_expected_income` and its data source | done (ADR-0023) |
+| `PATCH /expected-incomes/{id}` | `ledger_expected_income` | done (ADR-0023) |
+| `DELETE /expected-incomes/{id}` | `ledger_expected_income` | done (ADR-0023) |
+| `GET /expected-income-splits` | data source `ledger_expected_income_splits` | done (ADR-0023) |
+| `POST /expected-income-splits` | `ledger_expected_income_split` | done (ADR-0023) |
+| `POST /expected-income-splits/amounts` | a calculation for a form; stores nothing. The resource reads the amounts of the saved salary | exception |
+| `GET /expected-income-splits/{id}` | `ledger_expected_income_split` and its data source | done (ADR-0023) |
+| `PATCH /expected-income-splits/{id}` | `ledger_expected_income_split` | done (ADR-0023) |
+| `DELETE /expected-income-splits/{id}` | `ledger_expected_income_split` | done (ADR-0023) |
+| `GET /expected-income-days` | the single days, their arrivals and answers are the person's daily use, not configuration (ADR-0023) | exception |
+| `PUT /expected-incomes/{id}/days/{scheduled_date}/decision` | the single days, their arrivals and answers are the person's daily use, not configuration (ADR-0023) | exception |
+| `DELETE /expected-incomes/{id}/days/{scheduled_date}/decision` | the single days, their arrivals and answers are the person's daily use, not configuration (ADR-0023) | exception |
+| `PUT /expected-incomes/{id}/days/{scheduled_date}/arrivals/{transaction_id}` | the single days, their arrivals and answers are the person's daily use, not configuration (ADR-0023) | exception |
+| `DELETE /expected-incomes/{id}/days/{scheduled_date}/arrivals/{transaction_id}` | the single days, their arrivals and answers are the person's daily use, not configuration (ADR-0023) | exception |
+| `GET /expected-income-offers` | a review queue of regular income found in bank transactions (see Decision 7); declare the income with `ledger_expected_income` instead | exception |
+| `PUT /expected-income-offers/{key}/dismissal` | a review queue of regular income found in bank transactions (see Decision 7); declare the income with `ledger_expected_income` instead | exception |
+| `DELETE /expected-income-offers/{key}/dismissal` | a review queue of regular income found in bank transactions (see Decision 7); declare the income with `ledger_expected_income` instead | exception |
+| `GET /estimate` | a view computed from balances, bank transactions and open payments that changes daily; no data source, so that it does not reach state (ADR-0023) | exception |
+| `GET /outlook/items` | a view computed from balances, bank transactions and open payments that changes daily; no data source, so that it does not reach state (ADR-0023) | exception |
+| `GET /commitments/{id}/paid-from` | `paid_from` of `ledger_commitment` | done (ADR-0023) |
+| `PUT /commitments/{id}/paid-from` | `paid_from` of `ledger_commitment` | done (ADR-0023) |
+| `DELETE /commitments/{id}/paid-from` | `paid_from` of `ledger_commitment` | done (ADR-0023) |
+| `PUT /occurrences/{id}/paid-from` | the choice for one occurrence only is daily use (ADR-0023) | exception |
+| `DELETE /occurrences/{id}/paid-from` | the choice for one occurrence only is daily use (ADR-0023) | exception |
 | `POST /sorting-rules/preview` | a dry run over stored bank transactions for the person writing a rule; its answer quotes bank facts | exception |
 | `GET /sorting-rules/proposals` | questions Ledger asks the person about a choice just made: a review queue (see Decision 7) | exception |
 | `GET /sorting-runs` | a run of the rules over stored transactions: a one-time action a person starts, previews and undoes, not state to converge | exception |

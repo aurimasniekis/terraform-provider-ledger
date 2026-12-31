@@ -52,7 +52,7 @@ const SettingsAlertKindPrefix = "alert_kinds."
 var AlertKindNames = []string{
 	"consent_expiring", "commitment_amount_changed", "unmatched_overdue", "commitment_due_soon", "bank_refresh_failing",
 	"budget_near", "budget_over", "unusual_payment", "recurring_found", "contract_ending", "assistant_stopped",
-	"low_balance", "charged_twice", "job_failing",
+	"low_balance", "charged_twice", "job_failing", "income_late", "income_different",
 }
 
 // SettingsApplyState says whether a group's values are in force: applied, failed (a component could not rebuild after

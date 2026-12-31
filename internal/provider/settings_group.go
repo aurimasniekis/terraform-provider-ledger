@@ -702,7 +702,7 @@ func (r *settingsGroupResource) errDetail(err error) string {
 	case ae.Code == client.CodeSettingPinned:
 		return detail + " A configuration layer of Ledger (a flag, the environment, a .env file or YAML) sets that member, so the API cannot change it. Remove it from this resource, or from Ledger's configuration."
 	case r.spec.newer && ae.Status == http.StatusNotFound:
-		return detail + " This Ledger has no such settings group: it needs Ledger 0.1.8 or newer."
+		return detail + " This Ledger has no such settings group: it needs Ledger 0.1.8 or newer, and 0.1.9 for the alert kinds income_late and income_different."
 	case ae.Code == client.CodeSecretUnreadable:
 		return detail + " A stored secret does not open with Ledger's key-encryption key. Write it again by raising its *_wo_version, or run 'ledger settings reseal' on the host."
 	case ae.Code == client.CodeReclassificationRequired:
