@@ -4,6 +4,8 @@ All notable changes to the Ledger Terraform provider are recorded here. The form
 
 ## [Unreleased]
 
+## [0.1.4] - 2027-01-01
+
 Follows Ledger 0.1.9: expected income, salaries paid in parts, "paid from" and contracts without an end. Existing configurations and state keep working: nothing new is managed unless it is written.
 
 ### Added
@@ -18,12 +20,13 @@ Follows Ledger 0.1.9: expected income, salaries paid in parts, "paid from" and c
 - `ledger_commitment_contract` works on a commitment without an `end_date` (Ledger 0.1.9; not for `fixed_term`).
 - `ledger_alerts` and `ledger_alert` leave `facts`, `message` and `model_text` null for `income_late` and `income_different` unless `include_bank_amounts` is true.
 - An import of `ledger_commitment` also fills `paid_from` when a salary is chosen in Ledger. After an import, a configuration without the `paid_from` block clears that choice at the next apply, and the plan shows it; write the block to keep it.
-- The acceptance suite runs against go-ledger `eee1a716` (what will be Ledger 0.1.9, API 1.0.0).
+- The acceptance suite runs against Ledger v0.1.9 (go-ledger `3d6efa3`, API 1.0.0).
 
 ### Known limitations
 
 - Everything new needs Ledger 0.1.9 or newer; with an older Ledger the provider says so and changes nothing.
 - The single days of a salary, the offers, the estimate and the choice for one occurrence are not managed or read.
+- The other limitations of 0.1.3 still apply. The provider is not listed on the Terraform Registry yet.
 
 ## [0.1.3] - 2026-12-29
 
@@ -111,7 +114,8 @@ First release: the initial build of the provider for [Ledger](https://github.com
 - **No live Ledger deployment, Terraform Registry listing or signed release has been exercised.** The first signed release and Registry publication are operator steps ([RELEASING.md](RELEASING.md)).
 - No SBOM is published with the release archives yet ([ADR-0003](docs/decisions/0003-release-workflow.md)).
 
-[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/aurimasniekis/terraform-provider-ledger/compare/v0.1.0...v0.1.1
