@@ -106,6 +106,7 @@ resource "ledger_commitment" "domain" {
 - `leeway` (Attributes) What you know about the grace the creditor allows after a due date. Entered by you only: never inferred from payment history, bank data or a model, with no default length. It only annotates an overdue occurrence; it never moves a due date or hides an obligation. Omitting the block records nothing, which is not the same as `kind = "unknown"` (you do not know) or `kind = "none"` (you state there is no grace). (see [below for nested schema](#nestedatt--leeway))
 - `match_tolerance` (String) How far a booked bank payment may fall short of `amount`, in `currency`, and still be confirmed automatically by Ledger's matching (an exact decimal string of zero or more). Omit for none: only the exact amount then confirms automatically. A payment above `amount` is never confirmed automatically.
 - `notes` (String) Free-text notes, 1 to 2000 characters. Do not put secrets or account numbers here.
+- `paid_from` (Attributes) The expected income this commitment is paid from **every time**. It only groups the commitment in the stretches of the estimate: it changes no due date, status or day, and it is no payment. A choice made in Ledger for one occurrence only wins over it and is not managed. Omit it to leave Ledger's choice alone; removing a block that was managed clears the choice. An import takes over the choice Ledger has: write the block in the configuration, or the next apply clears it, and the plan shows that. If Ledger refuses the choice while the commitment is created, Terraform marks the commitment as tainted; `terraform untaint` keeps it. Needs Ledger 0.1.9 or newer. Needs the `income:read` grant as well. (see [below for nested schema](#nestedatt--paid_from))
 - `priority` (String) How important paying on time is: `essential`, `important` or `flexible`. Omit when not prioritised.
 
 ### Read-Only
@@ -143,6 +144,15 @@ Optional:
 - `days` (Number) Required for `period` (1 to 365), not allowed otherwise.
 - `source` (String) Where the information comes from, such as a contract clause or a letter (1 to 200 characters).
 - `until` (String) Required for `deadline` (`YYYY-MM-DD`): occurrences due on or before it are covered. Not allowed otherwise.
+
+
+<a id="nestedatt--paid_from"></a>
+### Nested Schema for `paid_from`
+
+Required:
+
+- `income_id` (String) The income, in the commitment's currency: the `id` of a `ledger_expected_income`, or the `income_id` of a part of a `ledger_expected_income_split`.
+- `pick` (String) `on_or_before`: the income's last day on or before the due date. `after`: its first day after it.
 
 ## Import
 

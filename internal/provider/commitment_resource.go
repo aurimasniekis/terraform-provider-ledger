@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -12,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"errors"
 
@@ -48,8 +50,13 @@ func (r *commitmentResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"evidence (a manual payment or a confirmed bank match); set `end_date` to stop such a commitment instead. A " +
 			"destroyed commitment that still has history is archived by Ledger and no longer appears in any read.\n\n" +
 			"Import with the identifier: `terraform import ledger_commitment.example <id>`.",
-		Attributes: commitmentResourceAttributes(),
+		Attributes: withPaidFrom(commitmentResourceAttributes()),
 	}
+}
+
+func withPaidFrom(attrs map[string]schema.Attribute) map[string]schema.Attribute {
+	attrs["paid_from"] = paidFromAttribute()
+	return attrs
 }
 
 func commitmentResourceAttributes() map[string]schema.Attribute {
@@ -192,18 +199,21 @@ func (r *commitmentResource) Configure(_ context.Context, req resource.Configure
 }
 
 func (r *commitmentResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
-	var m commitmentModel
+	var m commitmentResourceModel
 	// An unknown block (for example computed by another resource) cannot be read into the model: nothing to check yet.
 	if d := req.Config.Get(ctx, &m); d.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(validateCommitment(m)...)
+	resp.Diagnostics.Append(validateCommitment(m.commitmentModel)...)
 }
 
 func (r *commitmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan commitmentModel
+	var plan commitmentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if plan.PaidFrom != nil && !requireIncome(ctx, r.client, &resp.Diagnostics) {
 		return
 	}
 	c, err := r.client.CreateCommitment(ctx, plan.input())
@@ -211,16 +221,24 @@ func (r *commitmentResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError("Creating the commitment failed", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, commitmentFromAPI(c))...)
+	st := commitmentResourceModel{commitmentModel: commitmentFromAPI(c)}
+	if plan.PaidFrom != nil && writePaidFrom(ctx, r.client, c.ID, plan.PaidFrom, &resp.Diagnostics) {
+		st.PaidFrom = plan.PaidFrom
+	}
+	// Saved also when the choice was refused: the commitment exists.
+	resp.Diagnostics.Append(resp.State.Set(ctx, st)...)
 }
 
 func (r *commitmentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var st commitmentModel
+	var id, name types.String
+	var st commitmentResourceModel
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("name"), &name)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &st)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	c, err := r.client.GetCommitment(ctx, st.ID.ValueString())
+	c, err := r.client.GetCommitment(ctx, id.ValueString())
 	if err != nil {
 		if client.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
@@ -229,17 +247,37 @@ func (r *commitmentResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.Diagnostics.AddError("Reading the commitment failed", err.Error())
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, commitmentFromAPI(c))...)
+	out := commitmentResourceModel{commitmentModel: commitmentFromAPI(c)}
+	// An import sets the id only.
+	if imported := name.IsNull(); imported || st.PaidFrom != nil {
+		out.PaidFrom = readPaidFrom(ctx, r.client, c.ID, imported, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, out)...)
 }
 
 func (r *commitmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, st commitmentModel
+	var plan, st commitmentResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &st)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	c, err := r.client.UpdateCommitment(ctx, st.ID.ValueString(), st.Version.ValueInt64(), plan.input())
+	// A new currency sends the choice again, so that Ledger refuses an income in the old one.
+	choose := (plan.PaidFrom == nil) != (st.PaidFrom == nil) ||
+		(plan.PaidFrom != nil && (*plan.PaidFrom != *st.PaidFrom || !plan.Currency.Equal(st.Currency)))
+	if choose && plan.PaidFrom != nil && !requireIncome(ctx, r.client, &resp.Diagnostics) {
+		return
+	}
+	var c client.Commitment
+	var err error
+	if reflect.DeepEqual(plan.input(), st.input()) {
+		c, err = r.client.GetCommitment(ctx, st.ID.ValueString())
+	} else {
+		c, err = r.client.UpdateCommitment(ctx, st.ID.ValueString(), st.Version.ValueInt64(), plan.input())
+	}
 	if err != nil {
 		detail := err.Error()
 		if client.IsVersionConflict(err) {
@@ -248,11 +286,15 @@ func (r *commitmentResource) Update(ctx context.Context, req resource.UpdateRequ
 		resp.Diagnostics.AddError("Updating the commitment failed", detail)
 		return
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, commitmentFromAPI(c))...)
+	out := commitmentResourceModel{commitmentModel: commitmentFromAPI(c), PaidFrom: plan.PaidFrom}
+	if choose && !writePaidFrom(ctx, r.client, c.ID, plan.PaidFrom, &resp.Diagnostics) {
+		out.PaidFrom = st.PaidFrom
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, out)...)
 }
 
 func (r *commitmentResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var st commitmentModel
+	var st commitmentResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &st)...)
 	if resp.Diagnostics.HasError() {
 		return

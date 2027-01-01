@@ -187,6 +187,8 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 		NewAccountPurposeResource, NewPurposeCountingResource,
 		// Budgets, sorting rules and contracts (ADR-0022).
 		NewBudgetResource, NewSortingRuleResource, NewContractResource,
+		// Expected income and salaries paid in parts (ADR-0023).
+		NewIncomeResource, NewIncomeSplitResource,
 	}
 	// Runtime settings groups (task TS1, ADR-0016).
 	resources = append(resources, settingsGroupResources()...)
@@ -196,7 +198,7 @@ func (p *ledgerProvider) Resources(context.Context) []func() resource.Resource {
 }
 
 func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return append(append([]func() datasource.DataSource{
+	return append(append(append([]func() datasource.DataSource{
 		NewCategoryDataSource, NewLabelDataSource, NewBucketDataSource,
 		NewCategoriesDataSource, NewLabelsDataSource, NewBucketsDataSource,
 		NewObjectOrganisationDataSource, NewBucketMembersDataSource,
@@ -220,5 +222,5 @@ func (p *ledgerProvider) DataSources(context.Context) []func() datasource.DataSo
 		NewDecisionConsentDataSource, NewDecisionConsentsDataSource,
 		// Budgets, sorting rules and contracts (ADR-0022).
 		NewBudgetDataSource, NewBudgetsDataSource, NewSortingRuleDataSource, NewSortingRulesDataSource, NewContractDataSource,
-	}, decisionObjectDataSources()...), reportDataSources()...)
+	}, decisionObjectDataSources()...), reportDataSources()...), incomeDataSources()...)
 }

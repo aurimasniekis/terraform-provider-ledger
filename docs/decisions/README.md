@@ -24,5 +24,6 @@ Significant tradeoffs are recorded here as numbered ADRs. Start from [0000-templ
 - [ADR-0020: Account purpose resources](0020-account-purpose-resources.md)
 - [ADR-0021: Read-only review data sources and newer response members](0021-read-only-review-data-sources.md)
 - [ADR-0022: Budgets, sorting rules, contracts and the new settings](0022-budgets-sorting-rules-contracts-and-new-settings.md)
+- [ADR-0023: Expected income, salaries in parts and "paid from"](0023-expected-income-and-paid-from.md)
 
 An accepted ADR is not rewritten. Supersede it with a new ADR and link the two.
