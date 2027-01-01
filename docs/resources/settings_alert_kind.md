@@ -3,7 +3,7 @@
 page_title: "ledger_settings_alert_kind Resource - ledger"
 subcategory: ""
 description: |-
-  The settings of one kind of alert (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: days for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending and charged_twice; hours for bank_refresh_failing; percent for budget_near; times for unusual_payment and job_failing; amount and currency for low_balance; none for the others.
+  The settings of one kind of alert (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: days for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending, charged_twice and income_late (1 to 30); hours for bank_refresh_failing; percent for budget_near and income_different (1 to 100); times for unusual_payment and job_failing; amount and currency for low_balance; none for the others.
   One resource per name, one per Ledger. The set of names is fixed by Ledger and each group always exists, so creating this resource adopts it: it reads it and writes only the members written here. A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. Destroying the resource resets the whole group (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.
   A member that Ledger's configuration (flags, environment, .env or YAML) sets is pinned: it takes precedence over the API, Ledger refuses to write it (setting_pinned), and the plan shows the difference until the member is removed here or from the configuration. See sources and pinned.
   Needs an API token with the settings:read and settings:write grants. Members marked sensitive (those that send data out, change sign-in or are secrets) need the root token of the root account; any other token is refused with root_token_required.
@@ -13,7 +13,7 @@ description: |-
 
 # ledger_settings_alert_kind (Resource)
 
-The settings of one **kind of alert** (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: `days` for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending and charged_twice; `hours` for bank_refresh_failing; `percent` for budget_near; `times` for unusual_payment and job_failing; `amount` and `currency` for low_balance; none for the others.
+The settings of one **kind of alert** (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: `days` for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending, charged_twice and income_late (1 to 30); `hours` for bank_refresh_failing; `percent` for budget_near and income_different (1 to 100); `times` for unusual_payment and job_failing; `amount` and `currency` for low_balance; none for the others.
 
 **One resource per name, one per Ledger.** The set of names is fixed by Ledger and each group always exists, so creating this resource adopts it: it reads it and writes only the members written here. A member that is not written is not managed: it keeps whatever Ledger's configuration or default gives it, and a value stored for it outside Terraform is left alone. **Destroying the resource resets the whole group** (every stored member that no configuration layer pins, and the stored secrets) to configuration or the defaults, including members this resource did not manage.
 
@@ -47,7 +47,7 @@ resource "ledger_settings_alert_kind" "budget_near" {
 
 ### Required
 
-- `name` (String) Which one: `consent_expiring`, `commitment_amount_changed`, `unmatched_overdue`, `commitment_due_soon`, `bank_refresh_failing`, `budget_near`, `budget_over`, `unusual_payment`, `recurring_found`, `contract_ending`, `assistant_stopped`, `low_balance`, `charged_twice`, `job_failing`. The set is fixed by Ledger; a change replaces the resource.
+- `name` (String) Which one: `consent_expiring`, `commitment_amount_changed`, `unmatched_overdue`, `commitment_due_soon`, `bank_refresh_failing`, `budget_near`, `budget_over`, `unusual_payment`, `recurring_found`, `contract_ending`, `assistant_stopped`, `low_balance`, `charged_twice`, `job_failing`, `income_late`, `income_different`. The set is fixed by Ledger; a change replaces the resource.
 
 ### Optional
 

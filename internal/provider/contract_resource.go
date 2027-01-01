@@ -83,8 +83,8 @@ func (r *contractResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			MarkdownDescription: d + " An exact decimal string in `currency`; unset when not known."}
 	}
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment, which needs an `end_date`; " +
-			"every amount is in the commitment's currency. A contract never changes an occurrence or a payment. " + contractFiguresDoc + "\n\n" +
+		MarkdownDescription: "The contract behind a commitment: a lease, a loan, installments or a fixed term (go-ledger ADR-0124). One per commitment; every amount is in the commitment's currency. A contract never changes an occurrence or a payment. " +
+			"A commitment without an `end_date` can have a contract from Ledger 0.1.9 on, except of kind `fixed_term`, which always needs one; Ledger 0.1.8 needs an `end_date` for every contract. " + contractFiguresDoc + "\n\n" +
 			"The resource holds the whole contract: what is not written is unknown in Ledger too. Destroying it removes the contract and keeps the commitment and its payments. " +
 			newerLedgerNote + " Needs the `commitments:read` and `commitments:write` grants.\n\nImport with the commitment's identifier: `terraform import ledger_commitment_contract.example <commitment_id>`.",
 		Attributes: map[string]schema.Attribute{
@@ -145,6 +145,10 @@ func (r *contractResource) fail(ctx context.Context, summary string, err error, 
 		detail = versionConflictDetail(err)
 	case errors.As(err, &ae) && ae.Status == http.StatusPreconditionRequired:
 		detail += " The commitment has a contract already: import it."
+	case errors.As(err, &ae) && ae.Status == http.StatusBadRequest:
+		if lacks, perr := r.client.Lacks(ctx, client.IncomePath); perr == nil && lacks {
+			detail += " Ledger 0.1.8 needs an end_date on the commitment for every contract; from 0.1.9 only a fixed_term does."
+		}
 	}
 	diags.AddError(summary, detail)
 }

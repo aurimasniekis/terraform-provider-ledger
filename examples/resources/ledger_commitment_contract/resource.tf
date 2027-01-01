@@ -1,5 +1,5 @@
-# The contract behind a commitment with an end date. Every amount is in the commitment's currency.
-# Needs Ledger 0.1.8 or newer.
+# The contract behind a commitment. Every amount is in the commitment's currency.
+# Needs Ledger 0.1.8 or newer. Without an end_date on the commitment it needs 0.1.9, and no fixed_term.
 resource "ledger_commitment" "car" {
   name       = "Car lease"
   kind       = "service"

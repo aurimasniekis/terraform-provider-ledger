@@ -15,6 +15,11 @@ import (
 // and then says so in diags. Ledger 0.1.7 and older have none of budgets, sorting rules and contracts; all three came
 // together, so the collection asked about tells for each.
 func lacksFeature(ctx context.Context, c *client.Client, err error, collection, what string, diags *diag.Diagnostics) bool {
+	return lacksSince(ctx, c, err, collection, what, "0.1.8", diags)
+}
+
+// lacksSince is lacksFeature for what came with the given Ledger release.
+func lacksSince(ctx context.Context, c *client.Client, err error, collection, what, release string, diags *diag.Diagnostics) bool {
 	if !client.IsNotFound(err) {
 		return false
 	}
@@ -23,7 +28,7 @@ func lacksFeature(ctx context.Context, c *client.Client, err error, collection, 
 	case perr != nil:
 		diags.AddError("Cannot tell whether this Ledger has "+what, perr.Error()+" Nothing was changed.")
 	case lacks:
-		diags.AddError("This Ledger has no "+what, "It needs Ledger 0.1.8 or newer. Nothing was changed: upgrade Ledger, or remove this from the configuration "+
+		diags.AddError("This Ledger has no "+what, "It needs Ledger "+release+" or newer. Nothing was changed: upgrade Ledger, or remove this from the configuration "+
 			"(terraform state rm for something already in state).")
 	default:
 		return false

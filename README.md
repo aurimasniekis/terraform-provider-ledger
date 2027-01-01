@@ -14,6 +14,7 @@ operation to a resource, a data source or an exception is [ADR-0005](docs/decisi
 
 - **Organisation:** categories, labels, buckets, bucket members, category and label assignments, merchants and merchant aliases.
 - **Budgets, sorting rules and contracts** (need Ledger 0.1.8 or newer), and colours, icons and merchant websites.
+- **Expected income** (needs Ledger 0.1.9 or newer): regular income, salaries paid in parts, and the income a commitment is paid from. The single days of a salary are not configuration.
 - **Commitments:** recurring commitments, deferral plans and their adjustments, manual payments and manual status overrides.
 - **Matching rules** and the optional decision providers, tasks and consents.
 - **Settings:** one resource per settings group (reporting, banking, rates, merchant enrichment, authentication, OIDC, Pulse, MCP, logging, alerts, jobs, assistant, learning, appearance, logos) and one per kind of alert.
@@ -137,7 +138,8 @@ The generated reference is committed under [docs/](docs/) (and is what the Regis
 [`ledger_api_token`](docs/resources/api_token.md), [`ledger_bank_application`](docs/resources/bank_application.md),
 [`ledger_bank_account_purpose`](docs/resources/bank_account_purpose.md),
 [`ledger_budget`](docs/resources/budget.md), [`ledger_sorting_rule`](docs/resources/sorting_rule.md),
-[`ledger_commitment_contract`](docs/resources/commitment_contract.md)
+[`ledger_commitment_contract`](docs/resources/commitment_contract.md),
+[`ledger_expected_income`](docs/resources/expected_income.md), [`ledger_expected_income_split`](docs/resources/expected_income_split.md)
 and the `ledger_settings_*` group resources (for example [`ledger_settings_reporting`](docs/resources/settings_reporting.md)).
 Data sources include [`ledger_outlook`](docs/data-sources/outlook.md),
 [`ledger_monthly_summary`](docs/data-sources/monthly_summary.md), [`ledger_occurrences`](docs/data-sources/occurrences.md),
@@ -162,6 +164,8 @@ Some parts of Ledger are deliberately **not** managed declaratively (the full ta
 - **The assistant's consent:** you read what would be sent and accept it in Ledger.
 - **Spending and recurring costs:** reports computed from bank transactions; there is no data source, so those amounts
   stay out of state.
+- **The daily use of expected income:** the single days of a salary, what arrived for them, your answers, the offers and
+  the "paid from" choice for one occurrence. The estimate and the outlook's items have no data source.
 - **Protocol endpoint:** the MCP endpoint is not a configuration object.
 
 ## State and secrets

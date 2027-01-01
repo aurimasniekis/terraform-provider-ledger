@@ -239,7 +239,7 @@ var alertKindMembers = map[string][]string{
 	"consent_expiring": {"days"}, "commitment_amount_changed": nil, "unmatched_overdue": {"days"}, "commitment_due_soon": {"days"},
 	"bank_refresh_failing": {"hours"}, "budget_near": {"percent"}, "budget_over": nil, "unusual_payment": {"times"},
 	"recurring_found": nil, "contract_ending": {"days"}, "assistant_stopped": nil, "low_balance": {"amount", "currency"},
-	"charged_twice": {"days"}, "job_failing": {"times"},
+	"charged_twice": {"days"}, "job_failing": {"times"}, "income_late": {"days"}, "income_different": {"percent"},
 }
 
 // validateAlertKind refuses a value that the kind does not have.
@@ -263,8 +263,8 @@ var alertKindSpec = settingsSpec{
 	object: "settings_alert_kind", group: "alert_kinds", groupPrefix: client.SettingsAlertKindPrefix, grant: "settings", newer: true,
 	names: client.AlertKindNames, validate: validateAlertKind,
 	desc: "The settings of one **kind of alert** (go-ledger ADR-0125): whether it is raised, whether it is also sent to Pulse, and the one value some kinds have: " +
-		"`days` for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending and charged_twice; `hours` for bank_refresh_failing; " +
-		"`percent` for budget_near; `times` for unusual_payment and job_failing; `amount` and `currency` for low_balance; none for the others.",
+		"`days` for consent_expiring, unmatched_overdue, commitment_due_soon, contract_ending, charged_twice and income_late (1 to 30); `hours` for bank_refresh_failing; " +
+		"`percent` for budget_near and income_different (1 to 100); `times` for unusual_payment and job_failing; `amount` and `currency` for low_balance; none for the others.",
 	members: []settingsMember{
 		mFlag("enabled", "enabled", "Whether the kind is raised. Switching it off resolves its open alerts at the next check.", false),
 		mEnum("pulse", "pulse", "Whether a new alert is also sent to Pulse; `default` follows `channels` of `ledger_settings_alerts`.", true, "default", "on", "off"),
