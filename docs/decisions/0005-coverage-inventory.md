@@ -10,7 +10,7 @@ bank consent, two-factor or single-sign-on interactive flows, and secrets, which
 Ledger generates itself, a documented state exception).
 
 This inventory covers **every operation of the Management API as served by go-ledger `work` at commit
-`eee1a716f08073f3f00137ca12ee150040f7f3ff`** (the build of Ledger 0.1.9 before its release, API 1.0.0, **272 operations on 193 paths**; the count is of the OpenAPI document,
+`3d6efa306f0d4966e1cf406e5fa6b60cc4ab2761`** (Ledger 0.1.9, API 1.0.0, **272 operations on 193 paths**; the count is of the OpenAPI document,
 `internal/httpapi/openapi.yaml`, which is the contract). The acceptance harness pin (`internal/ledgertest/ledger.pin`) is the same commit (Decision 12). Before that both were at `ae372cd` (Ledger 0.1.8, 246 operations, Decision 11), before that at `38eaf8c` (Decision 10), and before that at the Ledger v0.1.4 release (Decision 9). The pin and this inventory were at `b8a46dadfd96a3aae7db6ee322fc77d5cd877168` (Ledger v0.1.3, 190 operations, whose OpenAPI document is the one of `cfc2a2b358bdbb0818e904e817a8a4cf32221f85`, where they moved for provider release 0.1.1); before that the inventory was at `92a9c06e527db204945a5a5702a4101dbc70737c` (175 operations) and the pin at `a9ed8201f45389457167cfc7fb019bf98840b6ec`. The 15 operations added up to `cfc2a2b` (Decision 8) and the 4 added by Ledger v0.1.4 (Decision 9) are classified in the index; the history of earlier moves is in ADR-0016 to ADR-0019. The pin moves only by a reviewed
 change to that file (ADR-0002). The inventory is re-derived against `work`,
 not against the pin, so that it never lags what the API serves. Each object is mapped to a resource and data source, to a read-only data source, or to an exception with its
@@ -142,7 +142,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
     settings groups, the alert kinds among them, use the settings routes already listed.
 
 11. **The move to Ledger 0.1.8** (go-ledger `ae372cd`, API 1.0.0), ADR-0022. The operation set is the same 246 as at `38eaf8c` (compared by method and path), so no row changes its mapping. The responses and filters that changed are read-only, and the provider's schemas do not change: `GET /transactions` takes `transfer=left_out` and its counts carry `own_transfer_left_out`; the cash flow's `transfer_detection.automatic` is true and `own_transfers_excluded` gains `by_assistant`, with both sides of an own-transfer pair the pairing finds left out; alerts carry `subject`, a name for a person to read, which the provider does not decode, so it stays out of state (ADR-0022 Decision 7). The descriptions of the cash flow follow Ledger 0.1.8.
-12. **The move to Ledger 0.1.9** (go-ledger `eee1a716`, API 1.0.0), ADR-0023. 26 operations are new: expected income, salaries paid in parts and "paid from" are managed; the single days, the offers, the calculation for a form, the estimate, the outlook's items and the choice for one occurrence are exceptions.
+12. **The move to Ledger 0.1.9** (go-ledger `3d6efa3`, API 1.0.0), ADR-0023. 26 operations are new: expected income, salaries paid in parts and "paid from" are managed; the single days, the offers, the calculation for a form, the estimate, the outlook's items and the choice for one occurrence are exceptions.
 
 ## Follow-up work (one worker each)
 
@@ -164,7 +164,7 @@ descoped**: when its endpoints land in the OpenAPI document, the provider resour
 
 ## Operation index
 
-Derived against go-ledger `work` at `eee1a716f08073f3f00137ca12ee150040f7f3ff`: **272 operations on 193 paths**. One row per
+Derived against go-ledger `work` at `3d6efa306f0d4966e1cf406e5fa6b60cc4ab2761`: **272 operations on 193 paths**. One row per
 operation; the status is the first word (`done`, `follow-up` or `exception`).
 
 | Operation | Mapping | Status |
